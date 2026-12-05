@@ -45,15 +45,15 @@ jobs:
           df -h
           free -h
           # Full LTO needs more memory than the private standard runner provides.
-          if [ "$(awk '/MemTotal/{print $2}' /proc/meminfo)" -lt 16000000 ]; then
+          if [ "$(awk '/MemTotal/{print $2}' /proc/meminfo)" -lt 33554432 ]; then
             free_kb="$(df --output=avail -k / | tail -1 | tr -d ' ')"
-            if [ "$free_kb" -gt 30000000 ]; then
-              sudo fallocate -l 12G /fuxi-build.swap
+            if [ "$free_kb" -gt 50000000 ]; then
+              sudo fallocate -l 24G /fuxi-build.swap
               sudo chmod 600 /fuxi-build.swap
               sudo mkswap /fuxi-build.swap
               sudo swapon /fuxi-build.swap
             else
-              echo '::warning::Less than 30 GB available; extra build swap not created.'
+              echo '::warning::Less than 50 GB available; extra build swap not created.'
             fi
           fi
           free -h

@@ -55,6 +55,20 @@ test "$(tail -n 1 "$art/kernel-release.txt")" = "$EXPECTED_RELEASE"
 # Full in-tree module build generates Module.symvers. External vendor
 # modules are not rebuilt or uploaded. No signing private key is uploaded.
 jobs="$(nproc)"
+
+(
+    while true; do
+        echo "===== RESOURCE MONITOR $(date -u) ====="
+        free -h
+        df -h "$out"
+        cat /proc/pressure/memory
+        ps -eo pid,comm,rss,%mem,%cpu --sort=-rss | head -n 8 || true
+        sleep 30
+    done
+) &
+monitor_pid=$!
+trap 'kill "$monitor_pid" 2>/dev/null || true' EXIT
+
 make "${makeargs[@]}" -j"$jobs" Image modules
 test -s "$out/arch/arm64/boot/Image"
 test -s "$out/Module.symvers"
