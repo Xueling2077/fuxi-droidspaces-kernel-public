@@ -32,7 +32,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential bc bison flex libssl-dev libelf-dev libncurses-dev \
             dwarves cpio rsync xz-utils zstd curl git python3 kmod \
-            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libc6-dev-arm64-cross libjemalloc2
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libjemalloc2
           free -h
           df -h
           # The successful stage-1 build used ~15 GiB RAM + ~12 GiB swap.
@@ -66,6 +66,13 @@ jobs:
             -p MemoryHigh=11G -p MemoryMax=12G -p CPUWeight=50 \
             -- sudo -u "$(id -un)" -- env "PATH=$PATH" JOBS=2 \
             nice -n 10 ionice -c 2 -n 7 bash scripts/build.sh
+      - name: Compile ARM64 NTSync selftest after kernel ABI validation
+        # The cross libc changes Kconfig CC_CAN_LINK* and UAPI_HEADER_TEST.
+        # Install it only after kernel configuration/build/ABI gate.
+        run: |
+          set -euxo pipefail
+          sudo apt-get install -y --no-install-recommends libc6-dev-arm64-cross
+          bash scripts/build-selftest.sh
       - name: Upload kernel outputs and diagnostics
         if: success()
         uses: actions/upload-artifact@v4

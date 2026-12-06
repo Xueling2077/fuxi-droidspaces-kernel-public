@@ -137,17 +137,9 @@ cp "$OUT/Module.symvers" "$OUT/modules.order" "$OUT/System.map" "$ART/"
 python3 "$ROOT/scripts/check-abi.py" "$ROOT/reference/stock-exports.tsv.gz" "$ART/Module.symvers" "$SRC" "$ART" "$ROOT/reference/stage1-extra-exports.tsv" "$ROOT/reference/stage2a-extra-exports.tsv" "$ROOT/reference/stage2b-extra-exports.tsv"
 # No Image is staged or uploaded on ABI gate failure.
 file "$OUT/arch/arm64/boot/Image" "$OUT/vmlinux"
-# Build the upstream kernel selftest for execution on an ARM64 device.
-# Use the exact new UAPI header and the 5.15 selftest harness.
-mkdir -p "$OUT/ntsync-testsrc/drivers/ntsync" "$OUT/ntsync-testinclude/linux"
-cp "$ROOT/tests/ntsync.c" "$OUT/ntsync-testsrc/drivers/ntsync/"
-cp "$SRC/tools/testing/selftests/kselftest.h" "$SRC/tools/testing/selftests/kselftest_harness.h" "$OUT/ntsync-testsrc/"
-cp "$SRC/include/uapi/linux/ntsync.h" "$OUT/ntsync-testinclude/linux/"
-aarch64-linux-gnu-gcc -O2 -static -pthread -I "$OUT/ntsync-testinclude" "$OUT/ntsync-testsrc/drivers/ntsync/ntsync.c" -o "$ART/ntsync-selftest-arm64"
-file "$ART/ntsync-selftest-arm64"
 cp "$OUT/arch/arm64/boot/Image" "$ART/Image"
 printf 'STAGE 2C STATIC ABI CHECK PASSED (STOCK + STAGE 1 + STAGE 2A + STAGE 2B); NOT VERIFIED ON DEVICE.\n' > "$ART/STATUS.txt"
 ( cd "$OUT"; find . -type f -name '*.ko' -print0 | tar --null -T - -czf "$ART/in-tree-modules.tar.gz" )
-( cd "$ART"; sha256sum Image Module.symvers in-tree-modules.tar.gz config-built applied.patch ntsync-selftest-arm64 > SHA256SUMS )
+( cd "$ART"; sha256sum Image Module.symvers in-tree-modules.tar.gz config-built applied.patch > SHA256SUMS )
 printf 'Build finished: '; date -Is
 

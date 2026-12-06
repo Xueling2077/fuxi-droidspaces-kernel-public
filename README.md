@@ -8,3 +8,6 @@ Adds CONFIG_NTSYNC=y only. Upstream Linux v6.18 driver and UAPI, pinned by Git b
 The WildKernels base driver includes an extra delayed permission/SELinux relabel worker; NOT imported. Uses upstream misc device registration, no security.selinux rewrite and no forced permission/SELinux changes. Android permissions may restrict device access; use appropriate narrowly scoped userspace policy if needed. No FUTEX2 or global scheduler changes.
 Build gates compare the exact expected config delta and all 17,564 prior exported symbol CRC/provider/type/namespace values. Stage 2B archive SHA256 c4ad14488ec9454d0dcab2ff165c05dc874796ca155b840f60af4ad44ad5ed6e.
 Includes a statically compiled ARM64 selftest from upstream Linux v6.18 (tools/testing/selftests/drivers/ntsync/ntsync.c, 3aad311574c44eaab5ee832df267fc3fe485bbc6); tests not executed by CI. Run on target after boot and after confirming /dev/ntsync access. Actual Wine/Winlator support requires compatible userspace; no performance claim.
+
+## Retry after configuration gate failure
+Run 47639039138 correctly stopped before compilation: installing libc6-dev-arm64-cross before Kconfig enabled CC_CAN_LINK, CC_CAN_LINK_STATIC and UAPI_HEADER_TEST. Move cross-libc installation and selftest compilation to a separate step after the kernel ABI gate; all original config and ABI checks remain unchanged.
