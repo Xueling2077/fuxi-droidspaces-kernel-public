@@ -17,7 +17,7 @@ concurrency:
 jobs:
   compatible:
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,24 +31,40 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential bc bison flex libssl-dev libelf-dev libncurses-dev \
             dwarves cpio rsync xz-utils zstd curl git python3 kmod \
-            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libjemalloc2
           free -h
           df -h
-          # Avoid the previous Full LTO out-of-memory failure where disk permits.
-          if [ "$(awk '/MemTotal/{print $2}' /proc/meminfo)" -lt 33554432 ]; then
-            free_kb="$(df --output=avail -k / | tail -1 | tr -d ' ')"
-            if [ "$free_kb" -gt 50000000 ]; then
-              sudo fallocate -l 24G /fuxi-stage2a.swap
-              sudo chmod 600 /fuxi-stage2a.swap
-              sudo mkswap /fuxi-stage2a.swap
-              sudo swapon /fuxi-stage2a.swap
-            else
-              echo '::warning::Less than 50 GB available; extra swap not created.'
-            fi
+          # The successful stage-1 build used ~15 GiB RAM + ~12 GiB swap.
+          # Reserve extra swap and leave the runner sufficient physical RAM.
+          free_kb="$(df --output=avail -k / | tail -1 | tr -d ' ')"
+          if [ "$free_kb" -ge 83886080 ]; then
+            swap_gb=40
+          elif [ "$free_kb" -ge 62914560 ]; then
+            swap_gb=32
+          elif [ "$free_kb" -ge 52428800 ]; then
+            swap_gb=24
+          else
+            echo '::error::Insufficient disk for safe Full LTO swap reservation.'
+            exit 1
           fi
+          sudo fallocate -l "${swap_gb}G" /fuxi-stage2a.swap
+          sudo chmod 600 /fuxi-stage2a.swap
+          sudo mkswap /fuxi-stage2a.swap
+          sudo swapon /fuxi-stage2a.swap
+          sudo sysctl -w vm.swappiness=100
           free -h
+          df -h
+          ldconfig -p | grep 'libjemalloc.so.2'
+          test -f /sys/fs/cgroup/cgroup.controllers
       - name: Build and validate USB/storage additions
-        run: bash scripts/build.sh
+        # Limit only the build scope. Runner.Listener/Worker are outside it.
+        run: |
+          set -euxo pipefail
+          sudo systemd-run --scope \
+            --unit="fuxi-stage2a-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            -p MemoryHigh=11G -p MemoryMax=12G -p CPUWeight=50 \
+            -- sudo -u "$(id -un)" -- env "PATH=$PATH" JOBS=2 \
+            nice -n 10 ionice -c 2 -n 7 bash scripts/build.sh
       - name: Upload kernel outputs and diagnostics
         if: success()
         uses: actions/upload-artifact@v4

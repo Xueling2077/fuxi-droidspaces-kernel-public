@@ -28,7 +28,9 @@ export PATH="$TC/bin:$PATH"
 export KBUILD_BUILD_USER=cloud KBUILD_BUILD_HOST=fuxi-build
 clang --version; ld.lld --version; pahole --version
 ( clang --version; ld.lld --version; pahole --version ) > "$ART/toolchain.txt"
-args=(-C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION=)
+# Linker wrapper only changes worker count/allocator, not kernel config or LTO optimizations.
+chmod +x "$ROOT/scripts/ld-lowmem.sh"
+args=(-C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= LD="$ROOT/scripts/ld-lowmem.sh")
 base=(arch/arm64/configs/gki_defconfig arch/arm64/configs/vendor/kalama_GKI.config arch/arm64/configs/vendor/fuxi_GKI.config "$ROOT/configs/metadata.config")
 ( cd "$SRC"; scripts/kconfig/merge_config.sh -m -O "$OUT" "${base[@]}" )
 make "${args[@]}" olddefconfig
@@ -55,6 +57,7 @@ printf '%s\n' "$release" > "$ART/kernel-release.txt"
   while true; do
     echo "===== RESOURCE MONITOR $(date -u) ====="
     free -h
+    cat /proc/pressure/memory /proc/pressure/io || true
     df -h "$OUT"
     ps -eo pid,comm,rss,%mem,%cpu --sort=-rss | head -n 8 || true
     sleep 30
