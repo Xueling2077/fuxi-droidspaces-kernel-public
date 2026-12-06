@@ -109,9 +109,15 @@ git -C "$SRC" add -N drivers/misc/ntsync.c include/uapi/linux/ntsync.h
 git -C "$SRC" diff >"$ART/applied.patch"
 ( cd "$SRC"; scripts/kconfig/merge_config.sh -m -O "$OUT" "$ART/config-stage2b" "$ROOT/configs/ntsync.config" )
 make "${args[@]}" olddefconfig
+cp "$OUT/.config" "$ART/config-stage2c"
+"$SRC/scripts/diffconfig" "$ART/config-stage2b" "$ART/config-stage2c" | tee "$ART/config-stage2c.diff"
+python3 "$ROOT/scripts/check-stage2c-config.py" "$ART/config-stage2b" "$ART/config-stage2c" "$ROOT/reference/stage2c-config-delta.tsv" "$ROOT/reference/stage2b-config-sha256.txt"
+# All reviewed native additions in one cumulative build, no new source patches.
+( cd "$SRC"; scripts/kconfig/merge_config.sh -m -O "$OUT" "$ART/config-stage2c" "$ROOT/configs/expansion.config" )
+make "${args[@]}" olddefconfig
 cp "$OUT/.config" "$ART/config-built"
-"$SRC/scripts/diffconfig" "$ART/config-stage2b" "$ART/config-built" | tee "$ART/config-stage2c.diff"
-python3 "$ROOT/scripts/check-stage2c-config.py" "$ART/config-stage2b" "$ART/config-built" "$ROOT/reference/stage2c-config-delta.tsv" "$ROOT/reference/stage2b-config-sha256.txt"
+"$SRC/scripts/diffconfig" "$ART/config-stage2c" "$ART/config-built" | tee "$ART/config-expansion.diff"
+python3 "$ROOT/scripts/check-expansion-config.py" "$ART/config-stage2c" "$ART/config-built" "$ROOT/reference/expansion-config-delta.tsv" "$ROOT/reference/stage2c-config-sha256.txt"
 python3 "$ROOT/scripts/check-config.py" "$OUT/.config" "$ROOT"/configs/*.config
 "$SRC/scripts/diffconfig" "$ART/config-los" "$ART/config-built" | tee "$ART/config.diff"
 release=$(make -s "${args[@]}" kernelrelease)
@@ -129,16 +135,23 @@ printf '%s\n' "$release" > "$ART/kernel-release.txt"
   done
 ) &
 monitor_pid=$!
-trap 'kill "$monitor_pid" 2>/dev/null || true' EXIT
+python3 "$ROOT/scripts/monitor-resources.py" "$ART" >"$ART/resource-monitor.log" 2>&1 &
+stats_pid=$!
+stop_monitors() {
+  kill "$monitor_pid" "$stats_pid" 2>/dev/null || true
+  wait "$monitor_pid" 2>/dev/null || true
+  wait "$stats_pid" 2>/dev/null || true
+}
+trap stop_monitors EXIT
 make "${args[@]}" -j"${JOBS:-$(nproc)}" Image modules
-kill "$monitor_pid" 2>/dev/null || true
+stop_monitors
 trap - EXIT
 cp "$OUT/Module.symvers" "$OUT/modules.order" "$OUT/System.map" "$ART/"
 python3 "$ROOT/scripts/check-abi.py" "$ROOT/reference/stock-exports.tsv.gz" "$ART/Module.symvers" "$SRC" "$ART" "$ROOT/reference/stage1-extra-exports.tsv" "$ROOT/reference/stage2a-extra-exports.tsv" "$ROOT/reference/stage2b-extra-exports.tsv"
 # No Image is staged or uploaded on ABI gate failure.
 file "$OUT/arch/arm64/boot/Image" "$OUT/vmlinux"
 cp "$OUT/arch/arm64/boot/Image" "$ART/Image"
-printf 'STAGE 2C STATIC ABI CHECK PASSED (STOCK + STAGE 1 + STAGE 2A + STAGE 2B); NOT VERIFIED ON DEVICE.\n' > "$ART/STATUS.txt"
+printf 'CUMULATIVE EXPANSION STATIC ABI CHECK PASSED (STOCK THROUGH STAGE 2C); NOT VERIFIED ON DEVICE.\n' > "$ART/STATUS.txt"
 ( cd "$OUT"; find . -type f -name '*.ko' -print0 | tar --null -T - -czf "$ART/in-tree-modules.tar.gz" )
 ( cd "$ART"; sha256sum Image Module.symvers in-tree-modules.tar.gz config-built applied.patch > SHA256SUMS )
 printf 'Build finished: '; date -Is
