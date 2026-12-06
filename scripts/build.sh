@@ -99,9 +99,19 @@ git -C "$SRC" apply "$ROOT/patches/0002-nftables-gencursor-kabi.patch"
 git -C "$SRC" diff >"$ART/applied.patch"
 ( cd "$SRC"; scripts/kconfig/merge_config.sh -m -O "$OUT" "$ART/config-stage2a" "$ROOT/configs/nftables.config" )
 make "${args[@]}" olddefconfig
+cp "$OUT/.config" "$ART/config-stage2b"
+"$SRC/scripts/diffconfig" "$ART/config-stage2a" "$ART/config-stage2b" | tee "$ART/config-stage2b.diff"
+python3 "$ROOT/scripts/check-stage2b-config.py" "$ART/config-stage2a" "$ART/config-stage2b" "$ROOT/reference/stage2b-config-delta.tsv" "$ROOT/reference/stage2a-config-sha256.txt"
+git -C "$SRC" apply --check "$ROOT/patches/0003-ntsync-base.patch" "$ROOT/patches/0004-ntsync-android13-5.15.patch"
+git -C "$SRC" apply "$ROOT/patches/0003-ntsync-base.patch" "$ROOT/patches/0004-ntsync-android13-5.15.patch"
+# Make sure the newly added files are included in the published patch.
+git -C "$SRC" add -N drivers/misc/ntsync.c include/uapi/linux/ntsync.h
+git -C "$SRC" diff >"$ART/applied.patch"
+( cd "$SRC"; scripts/kconfig/merge_config.sh -m -O "$OUT" "$ART/config-stage2b" "$ROOT/configs/ntsync.config" )
+make "${args[@]}" olddefconfig
 cp "$OUT/.config" "$ART/config-built"
-"$SRC/scripts/diffconfig" "$ART/config-stage2a" "$ART/config-built" | tee "$ART/config-stage2b.diff"
-python3 "$ROOT/scripts/check-stage2b-config.py" "$ART/config-stage2a" "$ART/config-built" "$ROOT/reference/stage2b-config-delta.tsv" "$ROOT/reference/stage2a-config-sha256.txt"
+"$SRC/scripts/diffconfig" "$ART/config-stage2b" "$ART/config-built" | tee "$ART/config-stage2c.diff"
+python3 "$ROOT/scripts/check-stage2c-config.py" "$ART/config-stage2b" "$ART/config-built" "$ROOT/reference/stage2c-config-delta.tsv" "$ROOT/reference/stage2b-config-sha256.txt"
 python3 "$ROOT/scripts/check-config.py" "$OUT/.config" "$ROOT"/configs/*.config
 "$SRC/scripts/diffconfig" "$ART/config-los" "$ART/config-built" | tee "$ART/config.diff"
 release=$(make -s "${args[@]}" kernelrelease)
@@ -124,12 +134,20 @@ make "${args[@]}" -j"${JOBS:-$(nproc)}" Image modules
 kill "$monitor_pid" 2>/dev/null || true
 trap - EXIT
 cp "$OUT/Module.symvers" "$OUT/modules.order" "$OUT/System.map" "$ART/"
-python3 "$ROOT/scripts/check-abi.py" "$ROOT/reference/stock-exports.tsv.gz" "$ART/Module.symvers" "$SRC" "$ART" "$ROOT/reference/stage1-extra-exports.tsv" "$ROOT/reference/stage2a-extra-exports.tsv"
+python3 "$ROOT/scripts/check-abi.py" "$ROOT/reference/stock-exports.tsv.gz" "$ART/Module.symvers" "$SRC" "$ART" "$ROOT/reference/stage1-extra-exports.tsv" "$ROOT/reference/stage2a-extra-exports.tsv" "$ROOT/reference/stage2b-extra-exports.tsv"
 # No Image is staged or uploaded on ABI gate failure.
 file "$OUT/arch/arm64/boot/Image" "$OUT/vmlinux"
+# Build the upstream kernel selftest for execution on an ARM64 device.
+# Use the exact new UAPI header and the 5.15 selftest harness.
+mkdir -p "$OUT/ntsync-testsrc/drivers/ntsync" "$OUT/ntsync-testinclude/linux"
+cp "$ROOT/tests/ntsync.c" "$OUT/ntsync-testsrc/drivers/ntsync/"
+cp "$SRC/tools/testing/selftests/kselftest.h" "$SRC/tools/testing/selftests/kselftest_harness.h" "$OUT/ntsync-testsrc/"
+cp "$SRC/include/uapi/linux/ntsync.h" "$OUT/ntsync-testinclude/linux/"
+aarch64-linux-gnu-gcc -O2 -static -pthread -I "$OUT/ntsync-testinclude" "$OUT/ntsync-testsrc/drivers/ntsync/ntsync.c" -o "$ART/ntsync-selftest-arm64"
+file "$ART/ntsync-selftest-arm64"
 cp "$OUT/arch/arm64/boot/Image" "$ART/Image"
-printf 'STAGE 2B STATIC ABI CHECK PASSED (STOCK + STAGE 1 + STAGE 2A); NOT VERIFIED ON DEVICE.\n' > "$ART/STATUS.txt"
+printf 'STAGE 2C STATIC ABI CHECK PASSED (STOCK + STAGE 1 + STAGE 2A + STAGE 2B); NOT VERIFIED ON DEVICE.\n' > "$ART/STATUS.txt"
 ( cd "$OUT"; find . -type f -name '*.ko' -print0 | tar --null -T - -czf "$ART/in-tree-modules.tar.gz" )
-( cd "$ART"; sha256sum Image Module.symvers in-tree-modules.tar.gz config-built applied.patch > SHA256SUMS )
+( cd "$ART"; sha256sum Image Module.symvers in-tree-modules.tar.gz config-built applied.patch ntsync-selftest-arm64 > SHA256SUMS )
 printf 'Build finished: '; date -Is
 

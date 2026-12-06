@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare a candidate with the stock rebuild plus validated stage-1 and stage-2A exports; never claim runtime certification."""
+"""Compare a candidate with the stock rebuild plus validated Stage 1, 2A and 2B exports; never claim runtime certification."""
 import gzip
 import json
 import sys
@@ -33,13 +33,22 @@ for line in Path(sys.argv[6]).read_text().splitlines():
 if len(extra) != 43:
     raise ValueError("Incomplete stage-2A delta")
 ref.update(extra)
+extra = {}
+for line in Path(sys.argv[7]).read_text().splitlines():
+    name, crc, provider, kind, namespace = line.split("\t")
+    if name in ref or name in extra:
+        raise ValueError(f"Duplicate stage-2B reference: {name}")
+    extra[name] = (crc, provider, kind, namespace)
+if len(extra) != 60:
+    raise ValueError("Incomplete stage-2B delta")
+ref.update(extra)
 actual = {}
 for line in candidate_file.read_text().splitlines():
     crc, name, provider, kind, *namespace = line.split()
     if name in actual:
         raise ValueError(f"Duplicate export: {name}")
     actual[name] = (crc, provider, kind, " ".join(namespace))
-if len(ref) != 17504 or "module_layout" not in actual:
+if len(ref) != 17564 or "module_layout" not in actual:
     raise ValueError("Incomplete ABI input")
 kmi = set()
 for p in (kernel / "android").glob("abi_gki_aarch64*"):
@@ -70,4 +79,4 @@ print(json.dumps(report, indent=2))
 if not passed:
     print("ABI gate failed: do not flash. Full diagnostic report is in artifacts.", file=sys.stderr)
     sys.exit(1)
-print("Static stock + stage-1 + stage-2A comparison passed. Device compatibility still requires runtime validation.")
+print("Static stock + stage-1 + stage-2A + stage-2B comparison passed. Device compatibility still requires runtime validation.")
