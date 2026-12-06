@@ -1,22 +1,9 @@
-# Xiaomi 13 / fuxi — LineageOS 23.2 Droidspaces kernel experiment
-
-This repository builds the exact kernel revision from the device, with the
-device's exported /proc/config.gz and the exact Android Clang r563880c.
-
-Manual workflow: Fuxi kernel / Droidspaces ABI check. Select compare to run
-both variants and compare in-tree exported symbols, or baseline for stock only.
-No automatic flashing, no boot image production, no signing keys uploaded.
-The stock and modified runs retain the original Linux release suffix, Full LTO,
-CFI, module versioning and module signature protection. The first patched build
-enables only the six core Droidspaces options; optional user namespaces,
-unrelated modifications, CFS_BANDWIDTH and CGROUP_PIDS are not enabled.
-
-The sources and the downloaded Droidspaces patch are pinned in source-lock.txt.
-A green comparison does not establish compatibility with existing signed GKI
-modules or the installed out-of-tree vendor modules. Verify those before
-repacking the device's original boot image. A failed compile or ABI comparison
-must be investigated; do not flash these artifacts automatically.
-
-GitHub Actions uses standard hosted Linux runners. Private repositories consume
-your account's included Actions minutes and artifact storage. Full LTO may need
-more RAM, disk space or build time than the standard runner allows.
+# fuxi stage 1 — compatible build (route B)
+Independent experimental branch; does not replace the main branch or any phone partition.
+Uses LOS 23.2 Xiaomi SM8550 5.15.211 source commit 093e3da978e7b954d041a261d40975957c7fe6f1 and the same Clang r563880c as the ROM.
+Base configs are gki_defconfig, vendor/kalama_GKI.config, vendor/fuxi_GKI.config.
+The SYSVIPC patch is the known Droidspaces GKI 6/7/8 KABI patch used by prior build 47543536860.
+See https://github.com/ravindu644/Droidspaces-OSS/blob/main/Documentation/Kernel-Configuration.md and https://github.com/WildKernels/GKI_KernelSU_SUSFS for upstream approaches.
+Feature profiles: container and network extensions; CUBIC remains default. NFTables, bridge netfilter, CFS_BANDWIDTH, CGROUP_PIDS, scheduler, LTO, CFI, signatures, kernel module protection unchanged.
+The compressed reference is canonical per-symbol CRC/provider/export type/namespace data generated from public repo stock rebuild run 47538818771 (17,412 exports). It is not a direct dump from the physical device. Comparisons are intentionally conservative for this first batch. Additions permitted; changes/removals produce diagnostic artifacts but do not stage Image.
+This is a static compatibility gate, not a flash or boot certification. No device-side installation or automated flashing.

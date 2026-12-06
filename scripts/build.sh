@@ -1,83 +1,71 @@
 #!/usr/bin/env bash
-set -Eeuo pipefail
-root="$GITHUB_WORKSPACE"
-out="$root/out"
-art="$root/artifacts"
-mkdir -p "$out" "$art"
-exec > >(tee -a "$art/build.log") 2>&1
-cd "$root/kernel"
-case "$VARIANT" in
-  stock) ;;
-  droidspaces)
-    # Abort on conflicts; never attempt a fuzzy/manual patch application.
-    git apply --check "$root/patches/sysvipc-kabi.patch"
-    git apply "$root/patches/sysvipc-kabi.patch"
-    git diff --stat
-    git diff > "$art/applied.patch"
-    ;;
-  *) exit 1 ;;
-esac
-cp "$root/fuxi-stock.config" "$out/.config"
-# Force the same UTS kernel release for both variants; don't add -dirty.
-scripts/config --file "$out/.config" --disable LOCALVERSION_AUTO
-scripts/config --file "$out/.config" --set-str LOCALVERSION "-g${KERNEL_SHA:0:12}"
-required=(SYSVIPC POSIX_MQUEUE IPC_NS PID_NS DEVTMPFS NETFILTER_XT_MATCH_ADDRTYPE)
-if [[ "$VARIANT" == droidspaces ]]; then
-  for sym in "${required[@]}"; do
-    scripts/config --file "$out/.config" --enable "$sym"
-  done
+set -euo pipefail
+ROOT=$(cd -- "$(dirname -- "$0")/.." && pwd)
+SRC="$ROOT/work/kernel"
+OUT="$ROOT/work/out"
+TC="$ROOT/work/clang-r563880c"
+ART="$ROOT/artifacts"
+REPO=https://github.com/LineageOS/android_kernel_xiaomi_sm8550.git
+COMMIT=093e3da978e7b954d041a261d40975957c7fe6f1
+CLANG_ARCHIVE=https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/531a564ba5426707dee226eccb19f104a7af5a5f/clang-r563880c.tar.gz
+mkdir -p "$SRC" "$OUT" "$TC" "$ART"
+exec > >(tee "$ART/build.log") 2>&1
+printf 'Build start: '; date -Is
+uname -m; nproc; free -h; df -h "$ROOT"
+if [[ ! -d "$SRC/.git" ]]; then
+  git -C "$SRC" init
+  git -C "$SRC" fetch --depth=1 "$REPO" "$COMMIT"
+  git -C "$SRC" checkout --detach FETCH_HEAD
 fi
-# Keep compile options explicit and identical across the two runs.
-makeargs=(O="$out" ARCH=arm64 LLVM=1 LLVM_IAS=1
-          CROSS_COMPILE=aarch64-linux-gnu-
-          CROSS_COMPILE_COMPAT=arm-linux-gnueabi-
-          LOCALVERSION=)
-make "${makeargs[@]}" olddefconfig
-cp "$out/.config" "$art/kernel.config"
-scripts/diffconfig "$root/fuxi-stock.config" "$out/.config" | tee "$art/config-diff.txt"
-for sym in MODVERSIONS LTO_CLANG_FULL CFI_CLANG MODULES MODULE_SIG MODULE_SIG_PROTECT; do
-  grep -Fxq "CONFIG_$sym=y" "$out/.config" || { echo "Critical config changed: $sym"; exit 1; }
-done
-for sym in CGROUP_PIDS CFS_BANDWIDTH; do
-  grep -Fxq "# CONFIG_$sym is not set" "$out/.config" || { echo "Unexpected ABI-changing option: $sym"; exit 1; }
-done
-grep -q 'CONFIG_CC_VERSION_TEXT=.*14054515' "$out/.config"
-if [[ "$VARIANT" == droidspaces ]]; then
-  for sym in "${required[@]}"; do
-    grep -Fxq "CONFIG_$sym=y" "$out/.config" || { echo "Droidspaces option did not enable: $sym"; exit 1; }
-  done
-else
-  grep -Fxq '# CONFIG_PID_NS is not set' "$out/.config"
-  grep -Fxq '# CONFIG_SYSVIPC is not set' "$out/.config"
+[[ "$(git -C "$SRC" rev-parse HEAD)" == "$COMMIT" ]]
+[[ -z "$(git -C "$SRC" status --porcelain)" ]]
+if [[ ! -x "$TC/bin/clang" ]]; then
+  curl --fail --location --retry 3 --retry-delay 2 "$CLANG_ARCHIVE" -o "$ROOT/work/clang.tar.gz"
+  tar -xzf "$ROOT/work/clang.tar.gz" -C "$TC"
+  rm "$ROOT/work/clang.tar.gz"
 fi
-make "${makeargs[@]}" -s kernelrelease | tee "$art/kernel-release.txt"
-test "$(tail -n 1 "$art/kernel-release.txt")" = "$EXPECTED_RELEASE"
-# Full in-tree module build generates Module.symvers. External vendor
-# modules are not rebuilt or uploaded. No signing private key is uploaded.
-jobs="$(nproc)"
-
+export PATH="$TC/bin:$PATH"
+export KBUILD_BUILD_USER=cloud KBUILD_BUILD_HOST=fuxi-build
+clang --version; ld.lld --version; pahole --version
+( clang --version; ld.lld --version; pahole --version ) > "$ART/toolchain.txt"
+args=(-C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION=)
+base=(arch/arm64/configs/gki_defconfig arch/arm64/configs/vendor/kalama_GKI.config arch/arm64/configs/vendor/fuxi_GKI.config "$ROOT/configs/metadata.config")
+( cd "$SRC"; scripts/kconfig/merge_config.sh -m -O "$OUT" "${base[@]}" )
+make "${args[@]}" olddefconfig
+cp "$OUT/.config" "$ART/config-los"
+# Apply known Droidspaces struct task_struct KABI patch before building features.
+git -C "$SRC" apply --check "$ROOT/patches/0001-droidspaces-sysvipc-kabi.patch"
+git -C "$SRC" apply "$ROOT/patches/0001-droidspaces-sysvipc-kabi.patch"
+git -C "$SRC" diff >"$ART/applied.patch"
+( cd "$SRC"; scripts/kconfig/merge_config.sh -m -O "$OUT" "${base[@]}" "$ROOT/configs/containers.config" "$ROOT/configs/networking.config" )
+make "${args[@]}" olddefconfig
+cp "$OUT/.config" "$ART/config-built"
+python3 "$ROOT/scripts/check-config.py" "$OUT/.config" "$ROOT"/configs/*.config
+"$SRC/scripts/diffconfig" "$ART/config-los" "$ART/config-built" | tee "$ART/config.diff"
+release=$(make -s "${args[@]}" kernelrelease)
+[[ "$release" == '5.15.211-g093e3da978e7' ]] || { echo "Unexpected release: $release"; exit 1; }
+printf '%s\n' "$COMMIT" > "$ART/source-commit.txt"
+printf '%s\n' "$release" > "$ART/kernel-release.txt"
 (
-    while true; do
-        echo "===== RESOURCE MONITOR $(date -u) ====="
-        free -h
-        df -h "$out"
-        cat /proc/pressure/memory
-        ps -eo pid,comm,rss,%mem,%cpu --sort=-rss | head -n 8 || true
-        sleep 30
-    done
+  while true; do
+    echo "===== RESOURCE MONITOR $(date -u) ====="
+    free -h
+    df -h "$OUT"
+    ps -eo pid,comm,rss,%mem,%cpu --sort=-rss | head -n 8 || true
+    sleep 30
+  done
 ) &
 monitor_pid=$!
 trap 'kill "$monitor_pid" 2>/dev/null || true' EXIT
-
-make "${makeargs[@]}" -j"$jobs" Image modules
-test -s "$out/arch/arm64/boot/Image"
-test -s "$out/Module.symvers"
-cp "$out/arch/arm64/boot/Image" "$art/Image"
-cp "$out/Module.symvers" "$art/Module.symvers"
-cp "$out/System.map" "$art/System.map"
-if [[ -f "$out/certs/signing_key.x509" ]]; then
-  # Only the public certificate, useful for diagnosing signature protection.
-  cp "$out/certs/signing_key.x509" "$art/build-signing-public.x509"
-fi
-(cd "$art" && sha256sum Image Module.symvers kernel.config > SHA256SUMS)
-df -h
+make "${args[@]}" -j"${JOBS:-$(nproc)}" Image modules
+kill "$monitor_pid" 2>/dev/null || true
+trap - EXIT
+cp "$OUT/Module.symvers" "$OUT/modules.order" "$OUT/System.map" "$ART/"
+python3 "$ROOT/scripts/check-abi.py" "$ROOT/reference/stock-exports.tsv.gz" "$ART/Module.symvers" "$SRC" "$ART"
+# No Image is staged or uploaded on ABI gate failure.
+file "$OUT/arch/arm64/boot/Image" "$OUT/vmlinux"
+cp "$OUT/arch/arm64/boot/Image" "$ART/Image"
+printf 'STATIC ABI CHECK PASSED; NOT VERIFIED ON DEVICE.\n' > "$ART/STATUS.txt"
+( cd "$OUT"; find . -type f -name '*.ko' -print0 | tar --null -T - -czf "$ART/in-tree-modules.tar.gz" )
+( cd "$ART"; sha256sum Image Module.symvers in-tree-modules.tar.gz config-built applied.patch > SHA256SUMS )
+printf 'Build finished: '; date -Is

@@ -1,18 +1,21 @@
-name: Fuxi / Stage 1 current-ROM baseline
+name: Fuxi / Stage 1 compatible feature build
 on:
   push:
-    branches: [stage1-baseline]
+    branches: [stage1-compatible]
     paths:
-      - 'stage1/**'
-      - '.github/workflows/stage1-baseline.yml'
+      - 'configs/**'
+      - 'patches/**'
+      - 'scripts/**'
+      - 'reference/**'
+      - '.github/workflows/stage1-compatible.yml'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: fuxi-stage1-baseline-${{ github.ref }}
+  group: fuxi-stage1-compatible-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  baseline:
+  compatible:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -44,14 +47,14 @@ jobs:
             fi
           fi
           free -h
-      - name: Build exact current-ROM baseline
-        run: bash stage1/build.sh
+      - name: Build and validate compatible features
+        run: bash scripts/build.sh
       - name: Upload kernel outputs and diagnostics
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: fuxi-stage1-baseline-5.15.211
-          path: stage1/artifacts/
+          name: fuxi-stage1-compatible-static-test-5.15.211
+          path: artifacts/
           if-no-files-found: error
           retention-days: 7
           compression-level: 1
@@ -59,7 +62,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: fuxi-stage1-baseline-failure
-          path: stage1/artifacts/
+          name: fuxi-stage1-compatible-diagnostics
+          path: artifacts/
           if-no-files-found: warn
           retention-days: 7
