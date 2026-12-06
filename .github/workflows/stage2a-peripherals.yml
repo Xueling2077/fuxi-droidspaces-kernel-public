@@ -1,18 +1,18 @@
-name: Fuxi / Stage 1 compatible feature build
+name: Fuxi / Stage 2A peripherals and filesystems
 on:
   push:
-    branches: [stage1-compatible]
+    branches: [stage2a-peripherals]
     paths:
       - 'configs/**'
       - 'patches/**'
       - 'scripts/**'
       - 'reference/**'
-      - '.github/workflows/stage1-compatible.yml'
+      - '.github/workflows/stage2a-peripherals.yml'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: fuxi-stage1-compatible-${{ github.ref }}
+  group: fuxi-stage2a-peripherals-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   compatible:
@@ -38,22 +38,22 @@ jobs:
           if [ "$(awk '/MemTotal/{print $2}' /proc/meminfo)" -lt 33554432 ]; then
             free_kb="$(df --output=avail -k / | tail -1 | tr -d ' ')"
             if [ "$free_kb" -gt 50000000 ]; then
-              sudo fallocate -l 24G /fuxi-stage1.swap
-              sudo chmod 600 /fuxi-stage1.swap
-              sudo mkswap /fuxi-stage1.swap
-              sudo swapon /fuxi-stage1.swap
+              sudo fallocate -l 24G /fuxi-stage2a.swap
+              sudo chmod 600 /fuxi-stage2a.swap
+              sudo mkswap /fuxi-stage2a.swap
+              sudo swapon /fuxi-stage2a.swap
             else
               echo '::warning::Less than 50 GB available; extra swap not created.'
             fi
           fi
           free -h
-      - name: Build and validate compatible features
+      - name: Build and validate USB/storage additions
         run: bash scripts/build.sh
       - name: Upload kernel outputs and diagnostics
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: fuxi-stage1-compatible-static-test-5.15.211
+          name: fuxi-stage2a-peripherals-static-test-5.15.211
           path: artifacts/
           if-no-files-found: error
           retention-days: 7
@@ -62,7 +62,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: fuxi-stage1-compatible-diagnostics
+          name: fuxi-stage2a-peripherals-diagnostics
           path: artifacts/
           if-no-files-found: warn
           retention-days: 7

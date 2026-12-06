@@ -1,9 +1,8 @@
-# fuxi stage 1 — compatible build (route B)
-Independent experimental branch; does not replace the main branch or any phone partition.
-Uses LOS 23.2 Xiaomi SM8550 5.15.211 source commit 093e3da978e7b954d041a261d40975957c7fe6f1 and the same Clang r563880c as the ROM.
-Base configs are gki_defconfig, vendor/kalama_GKI.config, vendor/fuxi_GKI.config.
-The SYSVIPC patch is the known Droidspaces GKI 6/7/8 KABI patch used by prior build 47543536860.
-See https://github.com/ravindu644/Droidspaces-OSS/blob/main/Documentation/Kernel-Configuration.md and https://github.com/WildKernels/GKI_KernelSU_SUSFS for upstream approaches.
-Feature profiles: container and network extensions; CUBIC remains default. NFTables, bridge netfilter, CFS_BANDWIDTH, CGROUP_PIDS, scheduler, LTO, CFI, signatures, kernel module protection unchanged.
-The compressed reference is canonical per-symbol CRC/provider/export type/namespace data generated from public repo stock rebuild run 47538818771 (17,412 exports). It is not a direct dump from the physical device. Comparisons are intentionally conservative for this first batch. Additions permitted; changes/removals produce diagnostic artifacts but do not stage Image.
-This is a static compatibility gate, not a flash or boot certification. No device-side installation or automated flashing.
+# fuxi stage 2A — USB host and storage extensions (route B)
+
+Independent branch based on the stage-1 Image from Actions run 47607187771, which booted on the user's fuxi with KernelSU LKM and all requested stage-1 configs active.
+Pinned LOS source 093e3da978e7b954d041a261d40975957c7fe6f1, official LOS config fragments, original Clang r563880c and existing Droidspaces SYSVIPC KABI patch.
+Adds built-in USB serial (CH341, CP210x, FTDI, PL2303, Option), host RNDIS/CDC-MBIM/QMI-WWAN, NTFS3, ISO9660/Joliet, UDF and SquashFS decompression formats.
+No extra source patches; no changes to Android USB gadget, storage mounts, default TCP algorithm, KSU, scheduler, CFS bandwidth, PID controller, nftables or bridge netfilter.
+The ABI gate compares all 17,461 canonical exported symbols from the stage-1 build, reconstructed from the previous stock reference (17,412) plus its 49 additions. Missing or changed CRC/provider/export-type/namespace fails the build before the Image is staged. Existing stage-1 config options are also checked for unapproved changes.
+The reference is a build-time artifact, not a full ABI/type-layout or runtime certification. Existing vendor modules and KSU LKM must still be tested on-device. Android vold/SELinux and userland may require separate support; mount new filesystems read-only initially. No automatic flashing, boot image production, or signing keys.
