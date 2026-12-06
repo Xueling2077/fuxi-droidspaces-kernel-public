@@ -1,0 +1,65 @@
+name: Fuxi / Stage 1 current-ROM baseline
+on:
+  push:
+    branches: [stage1-baseline]
+    paths:
+      - 'stage1/**'
+      - '.github/workflows/stage1-baseline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fuxi-stage1-baseline-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare disposable cloud build runner
+        run: |
+          set -euxo pipefail
+          # Same disposable runner prep as the existing successful workflow.
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bc bison flex libssl-dev libelf-dev libncurses-dev \
+            dwarves cpio rsync xz-utils zstd curl git python3 kmod \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
+          free -h
+          df -h
+          # Avoid the previous Full LTO out-of-memory failure where disk permits.
+          if [ "$(awk '/MemTotal/{print $2}' /proc/meminfo)" -lt 33554432 ]; then
+            free_kb="$(df --output=avail -k / | tail -1 | tr -d ' ')"
+            if [ "$free_kb" -gt 50000000 ]; then
+              sudo fallocate -l 24G /fuxi-stage1.swap
+              sudo chmod 600 /fuxi-stage1.swap
+              sudo mkswap /fuxi-stage1.swap
+              sudo swapon /fuxi-stage1.swap
+            else
+              echo '::warning::Less than 50 GB available; extra swap not created.'
+            fi
+          fi
+          free -h
+      - name: Build exact current-ROM baseline
+        run: bash stage1/build.sh
+      - name: Upload kernel outputs and diagnostics
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuxi-stage1-baseline-5.15.211
+          path: stage1/artifacts/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
+      - name: Save failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuxi-stage1-baseline-failure
+          path: stage1/artifacts/
+          if-no-files-found: warn
+          retention-days: 7
