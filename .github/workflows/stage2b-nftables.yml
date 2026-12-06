@@ -1,18 +1,18 @@
-name: Fuxi / Stage 2A peripherals and filesystems
+name: Fuxi / Stage 2B nftables and container networking
 on:
   push:
-    branches: [stage2a-peripherals]
+    branches: [stage2b-nftables]
     paths:
       - 'configs/**'
       - 'patches/**'
       - 'scripts/**'
       - 'reference/**'
-      - '.github/workflows/stage2a-peripherals.yml'
+      - '.github/workflows/stage2b-nftables.yml'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: fuxi-stage2a-peripherals-${{ github.ref }}
+  group: fuxi-stage2b-nftables-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   compatible:
@@ -47,21 +47,21 @@ jobs:
             echo '::error::Insufficient disk for safe Full LTO swap reservation.'
             exit 1
           fi
-          sudo fallocate -l "${swap_gb}G" /fuxi-stage2a.swap
-          sudo chmod 600 /fuxi-stage2a.swap
-          sudo mkswap /fuxi-stage2a.swap
-          sudo swapon /fuxi-stage2a.swap
+          sudo fallocate -l "${swap_gb}G" /fuxi-stage2b.swap
+          sudo chmod 600 /fuxi-stage2b.swap
+          sudo mkswap /fuxi-stage2b.swap
+          sudo swapon /fuxi-stage2b.swap
           sudo sysctl -w vm.swappiness=100
           free -h
           df -h
           ldconfig -p | grep 'libjemalloc.so.2'
           test -f /sys/fs/cgroup/cgroup.controllers
-      - name: Build and validate USB/storage additions
+      - name: Build and validate nftables / container networking
         # Limit only the build scope. Runner.Listener/Worker are outside it.
         run: |
           set -euxo pipefail
           sudo systemd-run --scope \
-            --unit="fuxi-stage2a-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            --unit="fuxi-stage2b-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
             -p MemoryHigh=11G -p MemoryMax=12G -p CPUWeight=50 \
             -- sudo -u "$(id -un)" -- env "PATH=$PATH" JOBS=2 \
             nice -n 10 ionice -c 2 -n 7 bash scripts/build.sh
@@ -69,7 +69,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: fuxi-stage2a-peripherals-static-test-5.15.211
+          name: fuxi-stage2b-nftables-static-test-5.15.211
           path: artifacts/
           if-no-files-found: error
           retention-days: 7
@@ -78,7 +78,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: fuxi-stage2a-peripherals-diagnostics
+          name: fuxi-stage2b-nftables-diagnostics
           path: artifacts/
           if-no-files-found: warn
           retention-days: 7

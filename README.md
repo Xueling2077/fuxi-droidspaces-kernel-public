@@ -1,11 +1,7 @@
-# fuxi stage 2A — USB host and storage extensions (route B)
-
-Independent branch based on the stage-1 Image from Actions run 47607187771, which booted on the user's fuxi with KernelSU LKM and all requested stage-1 configs active.
-Pinned LOS source 093e3da978e7b954d041a261d40975957c7fe6f1, official LOS config fragments, original Clang r563880c and existing Droidspaces SYSVIPC KABI patch.
-Adds built-in USB serial (CH341, CP210x, FTDI, PL2303, Option), host RNDIS/CDC-MBIM/QMI-WWAN, NTFS3, ISO9660/Joliet, UDF and SquashFS decompression formats.
-No extra source patches; no changes to Android USB gadget, storage mounts, default TCP algorithm, KSU, scheduler, CFS bandwidth, PID controller, nftables or bridge netfilter.
-The ABI gate compares all 17,461 canonical exported symbols from the stage-1 build, reconstructed from the previous stock reference (17,412) plus its 49 additions. Missing or changed CRC/provider/export-type/namespace fails the build before the Image is staged. Existing stage-1 config options are also checked for unapproved changes.
-The reference is a build-time artifact, not a full ABI/type-layout or runtime certification. Existing vendor modules and KSU LKM must still be tested on-device. Android vold/SELinux and userland may require separate support; mount new filesystems read-only initially. No automatic flashing, boot image production, or signing keys.
-
-## Retry after hosted-runner disconnect
-The first build (47613278958) ended when the hosted runner lost communication, before any ABI report could be uploaded. Resource-pressure mitigation: two build jobs, extra swap, memory-isolated build scope and a single-threaded jemalloc Full LTO link. No feature/config/ABI criteria are relaxed.
+# fuxi Stage 2B — nftables / container networking (route B)
+Independent experimental branch on the exact Stage 2A successful build (run 47624366955, commit 96786aea5f357a477fd58dfb247b007bf5bd0d33). Stage 2A runtime validation is not yet recorded.
+Pinned LOS source 093e3da978e7b954d041a261d40975957c7fe6f1, official LOS config fragments, original Clang r563880c and Stage 1 Droidspaces SYSVIPC KABI patch. Includes Stage 2A USB/storage additions.
+Enables native nftables inet, IPv4/IPv6, bridge and netdev families, NAT, conntrack expressions, iptables-nft compatibility, counter/limit/quota and socket/TPROXY/FIB. Retains iptables-legacy, CUBIC, original KSU LKM, security and scheduler settings. Does not enable legacy BRIDGE_NETFILTER (which shifts skb extension IDs and changes bridge traffic behavior), flow offload, CFS bandwidth, or PIDs controller. Full Docker compatibility is not guaranteed.
+When enabling NF_TABLES, the stock conditional member struct net::nft would shift later fields. Patch 0002 relocates its sole used member (generation cursor) into an existing Android KABI reserve of struct netns_nf, via ANDROID_KABI_USE, preserving real layout as well as genksyms representation. No CRC masking or module checks are disabled. Native nft bridge hooks are not the legacy br_netfilter feature.
+The Stage 2A symbol reference was reconstructed from the verified artifact archive (SHA256 22177199d2a82b3a4ba65163a1d5a025f9751ff261f548fbeed4ba41e92921c1), with 43 additions to the 17,461 Stage 1 exports. Build rejects any removal, CRC/provider/export-kind/namespace change among all 17,504 exports. Exact config delta is checked as well.
+Static compatibility is not runtime validation. Use the existing ksud kernel replacement with --kmi android13-5.15 and retain init_boot; back up working boot first. Neither nftables rules nor userland changes are installed by this build.

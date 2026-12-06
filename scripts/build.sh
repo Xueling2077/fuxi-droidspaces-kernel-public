@@ -90,9 +90,18 @@ make "${args[@]}" olddefconfig
 cp "$OUT/.config" "$ART/config-stage1"
 ( cd "$SRC"; scripts/kconfig/merge_config.sh -m -O "$OUT" "$ART/config-stage1" "$ROOT/configs/peripherals.config" )
 make "${args[@]}" olddefconfig
+cp "$OUT/.config" "$ART/config-stage2a"
+python3 "$ROOT/scripts/check-stage2-config.py" "$ART/config-stage1" "$ART/config-stage2a"
+"$SRC/scripts/diffconfig" "$ART/config-stage1" "$ART/config-stage2a" | tee "$ART/config-stage2a.diff"
+# Apply a real KABI-preserving layout fix before enabling nftables.
+git -C "$SRC" apply --check "$ROOT/patches/0002-nftables-gencursor-kabi.patch"
+git -C "$SRC" apply "$ROOT/patches/0002-nftables-gencursor-kabi.patch"
+git -C "$SRC" diff >"$ART/applied.patch"
+( cd "$SRC"; scripts/kconfig/merge_config.sh -m -O "$OUT" "$ART/config-stage2a" "$ROOT/configs/nftables.config" )
+make "${args[@]}" olddefconfig
 cp "$OUT/.config" "$ART/config-built"
-python3 "$ROOT/scripts/check-stage2-config.py" "$ART/config-stage1" "$ART/config-built"
-"$SRC/scripts/diffconfig" "$ART/config-stage1" "$ART/config-built" | tee "$ART/config-stage2.diff"
+"$SRC/scripts/diffconfig" "$ART/config-stage2a" "$ART/config-built" | tee "$ART/config-stage2b.diff"
+python3 "$ROOT/scripts/check-stage2b-config.py" "$ART/config-stage2a" "$ART/config-built" "$ROOT/reference/stage2b-config-delta.tsv" "$ROOT/reference/stage2a-config-sha256.txt"
 python3 "$ROOT/scripts/check-config.py" "$OUT/.config" "$ROOT"/configs/*.config
 "$SRC/scripts/diffconfig" "$ART/config-los" "$ART/config-built" | tee "$ART/config.diff"
 release=$(make -s "${args[@]}" kernelrelease)
@@ -115,11 +124,12 @@ make "${args[@]}" -j"${JOBS:-$(nproc)}" Image modules
 kill "$monitor_pid" 2>/dev/null || true
 trap - EXIT
 cp "$OUT/Module.symvers" "$OUT/modules.order" "$OUT/System.map" "$ART/"
-python3 "$ROOT/scripts/check-abi.py" "$ROOT/reference/stock-exports.tsv.gz" "$ART/Module.symvers" "$SRC" "$ART" "$ROOT/reference/stage1-extra-exports.tsv"
+python3 "$ROOT/scripts/check-abi.py" "$ROOT/reference/stock-exports.tsv.gz" "$ART/Module.symvers" "$SRC" "$ART" "$ROOT/reference/stage1-extra-exports.tsv" "$ROOT/reference/stage2a-extra-exports.tsv"
 # No Image is staged or uploaded on ABI gate failure.
 file "$OUT/arch/arm64/boot/Image" "$OUT/vmlinux"
 cp "$OUT/arch/arm64/boot/Image" "$ART/Image"
-printf 'STAGE 2A STATIC ABI CHECK PASSED (STOCK + STAGE 1); NOT VERIFIED ON DEVICE.\n' > "$ART/STATUS.txt"
+printf 'STAGE 2B STATIC ABI CHECK PASSED (STOCK + STAGE 1 + STAGE 2A); NOT VERIFIED ON DEVICE.\n' > "$ART/STATUS.txt"
 ( cd "$OUT"; find . -type f -name '*.ko' -print0 | tar --null -T - -czf "$ART/in-tree-modules.tar.gz" )
 ( cd "$ART"; sha256sum Image Module.symvers in-tree-modules.tar.gz config-built applied.patch > SHA256SUMS )
 printf 'Build finished: '; date -Is
+
