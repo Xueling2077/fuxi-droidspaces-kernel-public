@@ -19,11 +19,57 @@ if [[ ! -d "$SRC/.git" ]]; then
 fi
 [[ "$(git -C "$SRC" rev-parse HEAD)" == "$COMMIT" ]]
 [[ -z "$(git -C "$SRC" status --porcelain)" ]]
-if [[ ! -x "$TC/bin/clang" ]]; then
-  curl --fail --location --retry 3 --retry-delay 2 "$CLANG_ARCHIVE" -o "$ROOT/work/clang.tar.gz"
-  tar -xzf "$ROOT/work/clang.tar.gz" -C "$TC"
-  rm "$ROOT/work/clang.tar.gz"
+# A successful HTTP response may still contain a truncated gzip archive.
+# Each attempt downloads to a fresh file and extracts to an isolated directory.
+CLANG_REPO=https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86
+CLANG_COMMIT=531a564ba5426707dee226eccb19f104a7af5a5f
+CLANG_NAME=clang-r563880c
+toolchain_ok() {
+  local dir="$1" version lld_version
+  [[ -x "$dir/bin/clang" && -x "$dir/bin/ld.lld" ]] || return 1
+  version=$("$dir/bin/clang" --version) || return 1
+  lld_version=$("$dir/bin/ld.lld" --version) || return 1
+  [[ "$version" == *r563880c* && "$version" == *14054515* && "$version" == *21.0.0* && "$lld_version" == *21.0.0* ]]
+}
+if ! toolchain_ok "$TC"; then
+  archive="$ROOT/work/clang.tar.gz"
+  for attempt in 1 2; do
+    printf 'Downloading pinned Clang archive (attempt %s/2)\n' "$attempt"
+    unpack=$(mktemp -d "$ROOT/work/.clang-unpack.XXXXXX")
+    rm -f -- "$archive"
+    if curl --fail --location --retry 2 --retry-all-errors --retry-delay 3 \
+          --connect-timeout 30 --max-time 1200 --speed-limit 32768 --speed-time 60 \
+          "$CLANG_ARCHIVE" -o "$archive" \
+       && gzip -t "$archive" \
+       && tar -xzf "$archive" -C "$unpack" \
+       && toolchain_ok "$unpack"; then
+      rm -rf -- "$TC"
+      mv -- "$unpack" "$TC"
+      rm -f -- "$archive"
+      break
+    fi
+    echo "::warning::Clang archive attempt $attempt failed or was incomplete."
+    rm -rf -- "$unpack"
+    rm -f -- "$archive"
+  done
+  if ! toolchain_ok "$TC"; then
+    echo 'Archive download failed twice; using pinned sparse Git checkout.'
+    gitdir=$(mktemp -d "$ROOT/work/.clang-git.XXXXXX")
+    git -C "$gitdir" init
+    git -C "$gitdir" remote add origin "$CLANG_REPO"
+    git -C "$gitdir" sparse-checkout init --cone
+    git -C "$gitdir" sparse-checkout set "$CLANG_NAME"
+    git -C "$gitdir" -c http.version=HTTP/1.1 fetch --depth=1 --filter=blob:none origin "$CLANG_COMMIT"
+    git -C "$gitdir" -c http.version=HTTP/1.1 checkout --detach FETCH_HEAD
+    [[ "$(git -C "$gitdir" rev-parse HEAD)" == "$CLANG_COMMIT" ]]
+    toolchain_ok "$gitdir/$CLANG_NAME"
+    rm -rf -- "$TC"
+    mv -- "$gitdir/$CLANG_NAME" "$TC"
+    rm -rf -- "$gitdir"
+  fi
 fi
+toolchain_ok "$TC" || { echo 'Pinned Clang toolchain verification failed'; exit 1; }
+printf '%s\n' "$CLANG_COMMIT" > "$ART/clang-source-commit.txt"
 export PATH="$TC/bin:$PATH"
 export KBUILD_BUILD_USER=cloud KBUILD_BUILD_HOST=fuxi-build
 clang --version; ld.lld --version; pahole --version
