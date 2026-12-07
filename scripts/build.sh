@@ -1,83 +1,111 @@
 #!/usr/bin/env bash
-set -Eeuo pipefail
-root="$GITHUB_WORKSPACE"
-out="$root/out"
-art="$root/artifacts"
-mkdir -p "$out" "$art"
-exec > >(tee -a "$art/build.log") 2>&1
-cd "$root/kernel"
-case "$VARIANT" in
-  stock) ;;
-  droidspaces)
-    # Abort on conflicts; never attempt a fuzzy/manual patch application.
-    git apply --check "$root/patches/sysvipc-kabi.patch"
-    git apply "$root/patches/sysvipc-kabi.patch"
-    git diff --stat
-    git diff > "$art/applied.patch"
-    ;;
-  *) exit 1 ;;
-esac
-cp "$root/fuxi-stock.config" "$out/.config"
-# Force the same UTS kernel release for both variants; don't add -dirty.
-scripts/config --file "$out/.config" --disable LOCALVERSION_AUTO
-scripts/config --file "$out/.config" --set-str LOCALVERSION "-g${KERNEL_SHA:0:12}"
-required=(SYSVIPC POSIX_MQUEUE IPC_NS PID_NS DEVTMPFS NETFILTER_XT_MATCH_ADDRTYPE)
-if [[ "$VARIANT" == droidspaces ]]; then
-  for sym in "${required[@]}"; do
-    scripts/config --file "$out/.config" --enable "$sym"
-  done
+set -euo pipefail
+ROOT=$(cd -- "$(dirname -- "$0")/.." && pwd)
+SRC="$ROOT/work/kernel"
+OUT="$ROOT/work/out"
+ART="$ROOT/artifacts"
+source "$ROOT/source-lock.env"
+profile=$(cat "$ROOT/build-profile")
+[[ "$profile" == stock || "$profile" == expansion ]]
+TC="$ROOT/work/$CLANG_NAME"
+CLANG_ARCHIVE="$CLANG_REPO/+archive/$CLANG_COMMIT/$CLANG_NAME.tar.gz"
+mkdir -p "$SRC" "$OUT" "$TC" "$ART"
+rm -f "$ART/Image" "$ART/STATUS.txt" "$ART/SHA256SUMS"
+exec > >(tee "$ART/build.log") 2>&1
+printf 'Build start: '; date -Is
+uname -m; nproc; free -h; df -h "$ROOT"
+if [[ ! -d "$SRC/.git" ]]; then
+  git -C "$SRC" init
+  git -C "$SRC" fetch --depth=1 "$KERNEL_REPO" "$KERNEL_COMMIT"
+  git -C "$SRC" checkout --detach FETCH_HEAD
 fi
-# Keep compile options explicit and identical across the two runs.
-makeargs=(O="$out" ARCH=arm64 LLVM=1 LLVM_IAS=1
-          CROSS_COMPILE=aarch64-linux-gnu-
-          CROSS_COMPILE_COMPAT=arm-linux-gnueabi-
-          LOCALVERSION=)
-make "${makeargs[@]}" olddefconfig
-cp "$out/.config" "$art/kernel.config"
-scripts/diffconfig "$root/fuxi-stock.config" "$out/.config" | tee "$art/config-diff.txt"
-for sym in MODVERSIONS LTO_CLANG_FULL CFI_CLANG MODULES MODULE_SIG MODULE_SIG_PROTECT; do
-  grep -Fxq "CONFIG_$sym=y" "$out/.config" || { echo "Critical config changed: $sym"; exit 1; }
-done
-for sym in CGROUP_PIDS CFS_BANDWIDTH; do
-  grep -Fxq "# CONFIG_$sym is not set" "$out/.config" || { echo "Unexpected ABI-changing option: $sym"; exit 1; }
-done
-grep -q 'CONFIG_CC_VERSION_TEXT=.*14054515' "$out/.config"
-if [[ "$VARIANT" == droidspaces ]]; then
-  for sym in "${required[@]}"; do
-    grep -Fxq "CONFIG_$sym=y" "$out/.config" || { echo "Droidspaces option did not enable: $sym"; exit 1; }
+[[ "$(git -C "$SRC" rev-parse HEAD)" == "$KERNEL_COMMIT" ]]
+[[ -z "$(git -C "$SRC" status --porcelain)" ]]
+# A successful HTTP response may still contain a truncated gzip archive.
+# Each attempt downloads to a fresh file and extracts to an isolated directory.
+toolchain_ok() {
+  local dir="$1" version lld_version
+  [[ -x "$dir/bin/clang" && -x "$dir/bin/ld.lld" ]] || return 1
+  version=$("$dir/bin/clang" --version) || return 1
+  lld_version=$("$dir/bin/ld.lld" --version) || return 1
+  [[ "$version" == *"${CLANG_NAME#clang-}"* && "$version" == *"$CLANG_BUILD_ID"* && "$version" == *"$CLANG_VERSION"* && "$lld_version" == *"$CLANG_VERSION"* ]]
+}
+if ! toolchain_ok "$TC"; then
+  archive="$ROOT/work/clang.tar.gz"
+  for attempt in 1 2; do
+    printf 'Downloading pinned Clang archive (attempt %s/2)\n' "$attempt"
+    unpack=$(mktemp -d "$ROOT/work/.clang-unpack.XXXXXX")
+    rm -f -- "$archive"
+    if curl --fail --location --retry 2 --retry-all-errors --retry-delay 3 \
+          --connect-timeout 30 --max-time 1200 --speed-limit 32768 --speed-time 60 \
+          "$CLANG_ARCHIVE" -o "$archive" \
+       && gzip -t "$archive" \
+       && tar -xzf "$archive" -C "$unpack" \
+       && toolchain_ok "$unpack"; then
+      rm -rf -- "$TC"
+      mv -- "$unpack" "$TC"
+      rm -f -- "$archive"
+      break
+    fi
+    echo "::warning::Clang archive attempt $attempt failed or was incomplete."
+    rm -rf -- "$unpack"
+    rm -f -- "$archive"
   done
-else
-  grep -Fxq '# CONFIG_PID_NS is not set' "$out/.config"
-  grep -Fxq '# CONFIG_SYSVIPC is not set' "$out/.config"
+  if ! toolchain_ok "$TC"; then
+    echo 'Archive download failed twice; using pinned sparse Git checkout.'
+    gitdir=$(mktemp -d "$ROOT/work/.clang-git.XXXXXX")
+    git -C "$gitdir" init
+    git -C "$gitdir" remote add origin "$CLANG_REPO"
+    git -C "$gitdir" sparse-checkout init --cone
+    git -C "$gitdir" sparse-checkout set "$CLANG_NAME"
+    git -C "$gitdir" -c http.version=HTTP/1.1 fetch --depth=1 --filter=blob:none origin "$CLANG_COMMIT"
+    git -C "$gitdir" -c http.version=HTTP/1.1 checkout --detach FETCH_HEAD
+    [[ "$(git -C "$gitdir" rev-parse HEAD)" == "$CLANG_COMMIT" ]]
+    toolchain_ok "$gitdir/$CLANG_NAME"
+    rm -rf -- "$TC"
+    mv -- "$gitdir/$CLANG_NAME" "$TC"
+    rm -rf -- "$gitdir"
+  fi
 fi
-make "${makeargs[@]}" -s kernelrelease | tee "$art/kernel-release.txt"
-test "$(tail -n 1 "$art/kernel-release.txt")" = "$EXPECTED_RELEASE"
-# Full in-tree module build generates Module.symvers. External vendor
-# modules are not rebuilt or uploaded. No signing private key is uploaded.
-jobs="$(nproc)"
-
+toolchain_ok "$TC" || { echo 'Pinned Clang toolchain verification failed'; exit 1; }
+printf '%s\n' "$CLANG_COMMIT" > "$ART/clang-source-commit.txt"
+export PATH="$TC/bin:$PATH"
+export KBUILD_BUILD_USER=cloud KBUILD_BUILD_HOST=fuxi-build
+clang --version; ld.lld --version; pahole --version
+( clang --version; ld.lld --version; pahole --version ) > "$ART/toolchain.txt"
+# Linker wrapper only changes worker count/allocator, not kernel config or LTO optimizations.
+chmod +x "$ROOT/scripts/ld-lowmem.sh"
+args=(-C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 LOCALVERSION= LD="$ROOT/scripts/ld-lowmem.sh")
+bash "$ROOT/scripts/configure.sh" "$SRC" "$OUT" "$ART"
 (
-    while true; do
-        echo "===== RESOURCE MONITOR $(date -u) ====="
-        free -h
-        df -h "$out"
-        cat /proc/pressure/memory
-        ps -eo pid,comm,rss,%mem,%cpu --sort=-rss | head -n 8 || true
-        sleep 30
-    done
+  while true; do
+    echo "===== RESOURCE MONITOR $(date -u) ====="
+    free -h
+    cat /proc/pressure/memory /proc/pressure/io || true
+    df -h "$OUT"
+    ps -eo pid,comm,rss,%mem,%cpu --sort=-rss | head -n 8 || true
+    sleep 30
+  done
 ) &
 monitor_pid=$!
-trap 'kill "$monitor_pid" 2>/dev/null || true' EXIT
+python3 "$ROOT/scripts/monitor-resources.py" "$ART" >"$ART/resource-monitor.log" 2>&1 &
+stats_pid=$!
+stop_monitors() {
+  kill "$monitor_pid" "$stats_pid" 2>/dev/null || true
+  wait "$monitor_pid" 2>/dev/null || true
+  wait "$stats_pid" 2>/dev/null || true
+}
+trap stop_monitors EXIT
+make "${args[@]}" -j"${JOBS:-$(nproc)}" Image modules
+stop_monitors
+trap - EXIT
+cp "$OUT/Module.symvers" "$OUT/modules.order" "$OUT/System.map" "$ART/"
+python3 "$ROOT/scripts/check-abi.py" "$ROOT" "$ART/Module.symvers" "$SRC" "$ART"
+# No Image is staged or uploaded on ABI gate failure.
+file "$OUT/arch/arm64/boot/Image" "$OUT/vmlinux"
+cp "$OUT/arch/arm64/boot/Image" "$ART/Image"
+printf '%s: STATIC CONFIG AND ABI CHECKS PASSED; THIS BUILD HAS NOT BEEN VERIFIED ON DEVICE.\n' "$profile" > "$ART/STATUS.txt"
+( cd "$OUT"; find . -type f -name '*.ko' -print0 | tar --null -T - -czf "$ART/in-tree-modules.tar.gz" )
+( cd "$ART"; sha256sum Image Module.symvers in-tree-modules.tar.gz config-built applied.patch > SHA256SUMS )
+printf 'Build finished: '; date -Is
 
-make "${makeargs[@]}" -j"$jobs" Image modules
-test -s "$out/arch/arm64/boot/Image"
-test -s "$out/Module.symvers"
-cp "$out/arch/arm64/boot/Image" "$art/Image"
-cp "$out/Module.symvers" "$art/Module.symvers"
-cp "$out/System.map" "$art/System.map"
-if [[ -f "$out/certs/signing_key.x509" ]]; then
-  # Only the public certificate, useful for diagnosing signature protection.
-  cp "$out/certs/signing_key.x509" "$art/build-signing-public.x509"
-fi
-(cd "$art" && sha256sum Image Module.symvers kernel.config > SHA256SUMS)
-df -h

@@ -1,0 +1,6 @@
+Stock reference:
+  Source: LineageOS/android_kernel_xiaomi_sm8550 @ 093e3da978e7b954d041a261d40975957c7fe6f1
+  Stock build: https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47538818771
+  Normalized stock config confirmed against the final cumulative build's config-los.
+  17412 exported symbols; module_layout CRC 0x0222dd63.
+  Config normalization omits only CONFIG_PAHOLE_VERSION.

@@ -1,4 +1,0 @@
-kernel=093e3da978e7b954d041a261d40975957c7fe6f1
-droidspaces=70a2e4cd1c46828310790154a71ea03992f38bb0
-patch=Documentation/resources/kernel-patches/GKI/below-kernel-6.12/001.GKI-below-6.12-fix_sysvipc_kabi_6_7_8.patch
-clang=531a564ba5426707dee226eccb19f104a7af5a5f

@@ -1,139 +1,85 @@
-name: Fuxi kernel / Droidspaces ABI check
+name: Fuxi kernel build
 on:
   workflow_dispatch:
-    inputs:
-      mode:
-        description: 'Baseline only or compile both and compare'
-        type: choice
-        default: compare
-        options: [compare, baseline, droidspaces]
-        required: true
 permissions:
   contents: read
 concurrency:
-  group: fuxi-kernel-${{ github.ref }}
+  group: fuxi-build-${{ github.ref }}
   cancel-in-progress: false
-env:
-  KERNEL_SHA: 093e3da978e7b954d041a261d40975957c7fe6f1
-  CLANG_SHA: 531a564ba5426707dee226eccb19f104a7af5a5f
-  CLANG_NAME: clang-r563880c
-  EXPECTED_RELEASE: 5.15.211-g093e3da978e7
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        variant: ${{ fromJSON(inputs.mode == 'baseline' && '["stock"]' || inputs.mode == 'droidspaces' && '["droidspaces"]' || '["stock","droidspaces"]') }}
+    if: github.ref_name == 'main' || github.ref_name == 'expansion'
     runs-on: ubuntu-24.04
-    timeout-minutes: 340
-    steps:
-      - name: Checkout build project
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Prepare disposable build runner
-        run: |
-          set -euxo pipefail
-          # These paths are preinstalled SDKs on the ephemeral hosted runner.
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            bc bison flex build-essential libssl-dev libelf-dev \
-            libncurses-dev dwarves git curl xz-utils lz4 zstd cpio rsync \
-            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi kmod python3
-          df -h
-          free -h
-          # Full LTO needs more memory than the private standard runner provides.
-          if [ "$(awk '/MemTotal/{print $2}' /proc/meminfo)" -lt 33554432 ]; then
-            free_kb="$(df --output=avail -k / | tail -1 | tr -d ' ')"
-            if [ "$free_kb" -gt 50000000 ]; then
-              sudo fallocate -l 24G /fuxi-build.swap
-              sudo chmod 600 /fuxi-build.swap
-              sudo mkswap /fuxi-build.swap
-              sudo swapon /fuxi-build.swap
-            else
-              echo '::warning::Less than 50 GB available; extra build swap not created.'
-            fi
-          fi
-          free -h
-          mkdir -p "$GITHUB_WORKSPACE/artifacts"
-      - name: Fetch pinned kernel
-        run: |
-          set -euxo pipefail
-          git init kernel
-          git -C kernel remote add origin https://github.com/LineageOS/android_kernel_xiaomi_sm8550.git
-          git -C kernel fetch --depth=1 origin "$KERNEL_SHA"
-          git -C kernel checkout --detach FETCH_HEAD
-          test "$(git -C kernel rev-parse HEAD)" = "$KERNEL_SHA"
-      - name: Fetch and verify exact AOSP Clang
-        run: |
-          set -euxo pipefail
-          url=https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86
-          mkdir -p "$RUNNER_TEMP/aosp-clang"
-          archive="$RUNNER_TEMP/aosp-clang.tar.gz"
-          if curl --fail --location --retry 2 --connect-timeout 30 --max-time 1200 \
-             "$url/+archive/$CLANG_SHA/$CLANG_NAME.tar.gz" -o "$archive" \
-             && tar -xzf "$archive" -C "$RUNNER_TEMP/aosp-clang" \
-             && [ -x "$RUNNER_TEMP/aosp-clang/bin/clang" ]; then
-            clang_dir="$RUNNER_TEMP/aosp-clang"
-            rm -f "$archive"
-          else
-            rm -f "$archive"
-            git init "$RUNNER_TEMP/clang-src"
-            git -C "$RUNNER_TEMP/clang-src" remote add origin "$url"
-            git -C "$RUNNER_TEMP/clang-src" sparse-checkout init --cone
-            git -C "$RUNNER_TEMP/clang-src" sparse-checkout set "$CLANG_NAME"
-            git -C "$RUNNER_TEMP/clang-src" fetch --depth=1 --filter=blob:none origin "$CLANG_SHA"
-            git -C "$RUNNER_TEMP/clang-src" checkout --detach FETCH_HEAD
-            clang_dir="$RUNNER_TEMP/clang-src/$CLANG_NAME"
-          fi
-          "$clang_dir/bin/clang" --version | tee artifacts/clang-version.txt
-          "$clang_dir/bin/ld.lld" --version | tee artifacts/lld-version.txt
-          grep -q '14054515' artifacts/clang-version.txt
-          grep -q 'r563880c' artifacts/clang-version.txt
-          grep -q '21\.0\.0' artifacts/clang-version.txt
-          grep -q '21\.0\.0' artifacts/lld-version.txt
-          echo "$clang_dir/bin" >> "$GITHUB_PATH"
-      - name: Build kernel and collect ABI
-        env:
-          VARIANT: ${{ matrix.variant }}
-        run: bash scripts/build.sh
-      - name: Upload build results and logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: kernel-${{ matrix.variant }}
-          path: artifacts/
-          if-no-files-found: warn
-          retention-days: 7
-          compression-level: 1
-  compare:
-    if: inputs.mode == 'compare'
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: kernel-stock
-          path: stock
-      - uses: actions/download-artifact@v4
-        with:
-          name: kernel-droidspaces
-          path: droidspaces
-      - name: Compare ABI and configs
+      - name: Prepare disposable cloud build runner
         run: |
-          set -euo pipefail
-          python3 scripts/compare-abi.py stock droidspaces | tee abi-report.txt
-          cat abi-report.txt >> "$GITHUB_STEP_SUMMARY"
-      - name: Upload ABI report
-        if: always()
+          set -euxo pipefail
+          # Same disposable runner prep as the existing successful workflow.
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bc bison flex libssl-dev libelf-dev libncurses-dev \
+            dwarves cpio rsync xz-utils zstd curl git python3 kmod \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libjemalloc2
+          free -h
+          df -h
+          # Full LTO needs substantial RAM and swap on hosted runners.
+          # Reserve extra swap and leave the runner sufficient physical RAM.
+          free_kb="$(df --output=avail -k / | tail -1 | tr -d ' ')"
+          if [ "$free_kb" -ge 83886080 ]; then
+            swap_gb=40
+          elif [ "$free_kb" -ge 62914560 ]; then
+            swap_gb=32
+          elif [ "$free_kb" -ge 52428800 ]; then
+            swap_gb=24
+          else
+            echo '::error::Insufficient disk for safe Full LTO swap reservation.'
+            exit 1
+          fi
+          sudo fallocate -l "${swap_gb}G" /fuxi-build.swap
+          sudo chmod 600 /fuxi-build.swap
+          sudo mkswap /fuxi-build.swap
+          sudo swapon /fuxi-build.swap
+          sudo sysctl -w vm.swappiness=100
+          free -h
+          df -h
+          ldconfig -p | grep 'libjemalloc.so.2'
+          test -f /sys/fs/cgroup/cgroup.controllers
+      - name: Build and validate selected kernel profile
+        # Limit only the build scope. Runner.Listener/Worker are outside it.
+        run: |
+          set -euxo pipefail
+          sudo systemd-run --scope \
+            --unit="fuxi-build-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            -p MemoryHigh=11G -p MemoryMax=12G -p CPUWeight=50 \
+            -- sudo -u "$(id -un)" -- env "PATH=$PATH" JOBS=2 \
+            nice -n 10 ionice -c 2 -n 7 bash scripts/build.sh
+      - name: Compile ARM64 NTSync selftest after kernel ABI validation
+        if: github.ref_name == 'expansion'
+        # The cross libc changes Kconfig CC_CAN_LINK* and UAPI_HEADER_TEST.
+        # Install it only after kernel configuration/build/ABI gate.
+        run: |
+          set -euxo pipefail
+          sudo apt-get install -y --no-install-recommends libc6-dev-arm64-cross
+          bash scripts/build-selftest.sh
+      - name: Upload kernel outputs and diagnostics
+        if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: abi-report
-          path: abi-report.txt
+          name: fuxi-${{ github.ref_name }}-5.15.211
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
+      - name: Save failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuxi-${{ github.ref_name }}-diagnostics
+          path: artifacts/
+          if-no-files-found: warn
           retention-days: 7
