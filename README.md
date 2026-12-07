@@ -1,4 +1,4 @@
-# Fuxi kernel build (stock)
+# Fuxi kernel build (expansion)
 
 This branch builds the pinned LineageOS Xiaomi SM8550 kernel for Xiaomi 13 (fuxi) using GitHub Actions.
 
