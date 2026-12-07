@@ -2,10 +2,12 @@
 
 **简体中文** | [English](README.en.md)
 
-适用于小米 13（fuxi）的 LineageOS 内核自动构建项目。在不修改原版内核源码和功能配置的前提下，使用 GitHub Actions 构建可替换的内核 `Image`。
+使用 GitHub Actions 构建小米 13（fuxi）的 LineageOS 内核，不在本仓库维护完整内核源码。
 
-- `main`：原版 LineageOS 内核构建。
-- [`expansion`](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/tree/expansion)：在原版基础上的功能扩展。
+| 分支 | 用途 |
+| --- | --- |
+| `main` | 原版 LOS 基线构建，不修改内核源码及功能配置 |
+| [`expansion`](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/blob/expansion/README.md) | 在保持原有 KMI 的前提下扩展内核功能 |
 
 ## 适用范围
 
@@ -17,45 +19,48 @@
 | 上游分支 | [`lineage-23.2`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/tree/lineage-23.2) |
 | 上游提交 | [`093e3da978e7`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/commit/093e3da978e7b954d041a261d40975957c7fe6f1) |
 | 内核标识 | `5.15.211-g093e3da978e7` |
-| 编译器 | Android Clang `r563880c` |
+| 工具链 | Android Clang `r563880c` |
 
-刷入前，在 Android 的终端或 `adb shell` 中检查：
+在 Android 终端或 `adb shell` 中检查：
 
 ```sh
-getprop ro.product.device    # fuxi
-getprop ro.lineage.version   # 参考 ROM 见上表
-uname -r                     # 5.15.211-g093e3da978e7
+getprop ro.product.device
+getprop ro.lineage.version
+uname -r
 ```
 
-ROM 日期早于或晚于参考版本，不代表一定兼容。应确认设备、内核标识、实际源码基线及原厂模块均匹配；内核标识相同也不是充分条件。
+设备及内核标识应与上表一致，并确认 ROM 使用相同的内核源码基线和兼容的厂商模块。ROM 发布日期或内核标识相同均不足以单独证明兼容性。
 
-如果当前运行的是原版内核，可在本仓库 `main` 分支的本地目录中进一步检查配置（需设备启用并允许读取 `/proc/config.gz`、电脑安装 ADB 和 Python 3）：
+若设备运行原版 LOS 内核，可在本仓库 `main` 分支的本地目录进一步检查配置（需要 ADB、Python 3 及可读的 `/proc/config.gz`）：
 
 ```sh
 adb exec-out 'zcat /proc/config.gz' > running.config
 python3 scripts/check-config.py . running.config running.config
 ```
 
-出现 `stock: config gate passed` 表示配置符合已锁定的原版基线。若配置不同或无法确认源码和模块兼容性，先不要刷入。
-
-## 构建原理
-
-1. 从 [LineageOS 内核仓库](https://github.com/LineageOS/android_kernel_xiaomi_sm8550) 拉取指定提交，使用 Android 官方 Clang 编译器。版本统一在 [source-lock.env](source-lock.env) 中锁定。
-2. 合并原版 `gki_defconfig`、`kalama_GKI.config` 和 `fuxi_GKI.config`，保持原有内核版本、功能配置及 KMI，不应用功能补丁。
-3. 在 GitHub Actions 中使用低内存构建策略完成 `Image` 和模块编译，检查通过后上传构建产物与日志。
+`stock: config gate passed` 表示配置匹配基线；若无法确认兼容性，不要刷入。
 
 ## 构建
 
-Fork 本仓库，在自己的仓库中打开 Actions，选择 **Fuxi kernel build → Run workflow → main**，完成后从 Artifacts 下载产物。[工作流](.github/workflows/build.yml)
+1. Fork 本仓库（如需扩展版，取消仅复制默认分支的选项），启用 Actions。
+2. 选择 **Fuxi kernel build → Run workflow → main**。
+3. 构建成功后从 Artifacts 下载 `fuxi-main-5.15.211`（保留 7 天）。
 
-`Image` 是原始内核镜像，并非可直接刷入的 `boot.img`；应使用对应 ROM 的启动镜像重新封装，保留原厂模块。
+[版本锁定](source-lock.env) · [工作流](.github/workflows/build.yml) · [构建脚本](scripts/build.sh)
+
+工作流获取锁定的 LOS 源码及官方 Clang，合并 `gki_defconfig`、`kalama_GKI.config`、`fuxi_GKI.config` 和版本标识配置，以低内存策略编译 `Image` 与模块，仅在配置和 ABI 检查通过后输出内核。
+
+> `Image` 是原始内核镜像，不是可直接刷入的 `boot.img`，也未内置 Root。使用对应 ROM 的启动镜像重新封装，保留 ROM 随附的厂商模块，并备份原始启动镜像。
 
 ## 验证
 
-- **源码与配置**：检查 [版本锁定](source-lock.env)、[构建脚本](scripts/build.sh) 及产物 `applied.patch`（原版为空）、`config.diff`（无配置差异）。配置基准仅忽略 Pahole 版本号。
-- **ABI**：将 `Module.symvers` 中全部 17,412 个导出符号与[原版基线](reference/provenance.txt)逐一比较，包括 CRC、模块来源、导出类型及命名空间；任何差异均阻止产出 `Image`。结果见 `abi-summary.json`。
-- **产物完整性**：在解压后的目录执行 `sha256sum -c SHA256SUMS`。构建日志、配置和 ABI 报告均随产物提供，可自行 Fork 并重新构建验证。
+| 检查 | 方法 |
+| --- | --- |
+| 源码 | 核对 `source-commit.txt`、`kernel-release.txt`、`toolchain.txt`；原版 `applied.patch` 为空 |
+| 配置 | `config.diff` 无差异；[配置检查](scripts/check-config.py) 与锁定基准比较，仅忽略 Pahole 版本号 |
+| ABI | [ABI 检查](scripts/check-abi.py) 比较全部 17,412 个原有导出符号的 CRC、来源、类型与命名空间；查看 `abi-summary.json` |
+| 完整性 | 解压后运行 `sha256sum -c SHA256SUMS` |
 
-[原版基线构建记录](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47538818771) · [配置检查](scripts/check-config.py) · [ABI 检查](scripts/check-abi.py)
+[基线来源](reference/provenance.txt) · [历史原版构建记录](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47538818771)
 
-静态检查通过不等于真机兼容性证明，也不保证不同构建的镜像逐字节一致。
+构建日志与检查报告均可审阅，建议自行构建验证。SHA256 仅验证文件完整性；静态 ABI 检查不等于真机兼容性证明，也不保证逐字节一致的构建结果。当前整理后的工作流尚未重新完成全量构建。

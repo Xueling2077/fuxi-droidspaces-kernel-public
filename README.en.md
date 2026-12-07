@@ -2,10 +2,12 @@
 
 [简体中文](README.md) | **English**
 
-An automated LineageOS kernel build project for the Xiaomi 13 (fuxi). It uses GitHub Actions to build a replacement kernel `Image` without modifying the stock kernel source or feature configuration.
+Build the LineageOS kernel for the Xiaomi 13 (fuxi) on GitHub Actions, without maintaining a full kernel source tree in this repository.
 
-- `main`: stock LineageOS kernel build.
-- [`expansion`](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/tree/expansion): additional kernel features on top of the stock baseline.
+| Branch | Purpose |
+| --- | --- |
+| `main` | Stock LOS baseline build, without kernel source or feature configuration changes |
+| [`expansion`](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/blob/expansion/README.en.md) | Additional kernel features with the existing KMI preserved |
 
 ## Compatibility
 
@@ -17,45 +19,48 @@ An automated LineageOS kernel build project for the Xiaomi 13 (fuxi). It uses Gi
 | Upstream branch | [`lineage-23.2`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/tree/lineage-23.2) |
 | Upstream commit | [`093e3da978e7`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/commit/093e3da978e7b954d041a261d40975957c7fe6f1) |
 | Kernel release | `5.15.211-g093e3da978e7` |
-| Compiler | Android Clang `r563880c` |
+| Toolchain | Android Clang `r563880c` |
 
-Before flashing, check the device in an Android terminal or `adb shell`:
+Check the device in an Android terminal or `adb shell`:
 
 ```sh
-getprop ro.product.device    # fuxi
-getprop ro.lineage.version   # see the reference ROM above
-uname -r                     # 5.15.211-g093e3da978e7
+getprop ro.product.device
+getprop ro.lineage.version
+uname -r
 ```
 
-A ROM being older or newer than the reference build does not establish compatibility. Confirm the device, kernel release, actual source baseline and stock vendor modules all match; an identical kernel release alone is not sufficient.
+The device and kernel release should match the table. Confirm that the ROM uses the same kernel source baseline and compatible vendor modules. Neither the ROM release date nor an identical kernel release alone establishes compatibility.
 
-If the device is running its stock kernel, check its configuration from a local checkout of this repository's `main` branch (requires a readable `/proc/config.gz` on the device and ADB and Python 3 on the computer):
+For a device running its stock LOS kernel, check the configuration from a local checkout of this repository's `main` branch (requires ADB, Python 3 and a readable `/proc/config.gz`):
 
 ```sh
 adb exec-out 'zcat /proc/config.gz' > running.config
 python3 scripts/check-config.py . running.config running.config
 ```
 
-`stock: config gate passed` indicates a match with the pinned stock configuration. Do not flash if the configuration differs or if source and vendor module compatibility cannot be established.
-
-## How it works
-
-1. Fetch a pinned commit from the [LineageOS kernel repository](https://github.com/LineageOS/android_kernel_xiaomi_sm8550) and use Google's Android Clang toolchain. Versions are pinned in [source-lock.env](source-lock.env).
-2. Merge the stock `gki_defconfig`, `kalama_GKI.config` and `fuxi_GKI.config`, retaining the kernel release, feature configuration and KMI without applying feature patches.
-3. Build `Image` and modules on GitHub Actions with a low-memory build strategy, then upload artifacts and logs after the checks pass.
+`stock: config gate passed` indicates a match with the baseline. Do not flash if compatibility cannot be established.
 
 ## Build
 
-Fork this repository, open Actions in your fork, select **Fuxi kernel build → Run workflow → main**, and download the resulting artifacts. [Workflow](.github/workflows/build.yml)
+1. Fork this repository (include non-default branches if you need the expansion build) and enable Actions.
+2. Select **Fuxi kernel build → Run workflow → main**.
+3. Download `fuxi-main-5.15.211` from Artifacts after success (retained for seven days).
 
-`Image` is a raw kernel image, not a flashable `boot.img`. Repack it using the boot image from the matching ROM and retain the stock vendor modules.
+[Version lock](source-lock.env) · [Workflow](.github/workflows/build.yml) · [Build script](scripts/build.sh)
+
+The workflow fetches pinned LOS source and Google's Android Clang, merges `gki_defconfig`, `kalama_GKI.config`, `fuxi_GKI.config` and release metadata, then builds `Image` and modules with a low-memory strategy. The kernel is staged only after configuration and ABI checks pass.
+
+> `Image` is a raw kernel image, not a flashable `boot.img`, and contains no built-in root solution. Repack it using the matching ROM's boot image, retain the ROM's vendor modules, and back up the original boot image.
 
 ## Verification
 
-- **Source and configuration**: inspect the [version lock](source-lock.env), [build script](scripts/build.sh), and artifact reports `applied.patch` (empty for stock) and `config.diff` (no configuration changes). Only the Pahole version number is excluded from the config baseline comparison.
-- **ABI**: compare all 17,412 exported symbols in `Module.symvers` against the [stock baseline](reference/provenance.txt), including CRCs, module providers, export types and namespaces. Any discrepancy prevents publishing `Image`. See `abi-summary.json`.
-- **Artifact integrity**: run `sha256sum -c SHA256SUMS` in the extracted directory. Build logs, configuration and ABI reports are included; fork the repository and rebuild to verify independently.
+| Check | Method |
+| --- | --- |
+| Source | Inspect `source-commit.txt`, `kernel-release.txt` and `toolchain.txt`; stock `applied.patch` is empty |
+| Configuration | `config.diff` is empty; the [config check](scripts/check-config.py) compares against the pinned baseline, excluding only the Pahole version number |
+| ABI | The [ABI check](scripts/check-abi.py) compares CRCs, providers, export types and namespaces of all 17,412 existing exports; inspect `abi-summary.json` |
+| Integrity | Run `sha256sum -c SHA256SUMS` after extraction |
 
-[Stock baseline build](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47538818771) · [Config check](scripts/check-config.py) · [ABI check](scripts/check-abi.py)
+[Baseline provenance](reference/provenance.txt) · [Historical stock build](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47538818771)
 
-Passing static checks does not establish runtime compatibility or guarantee bit-for-bit identical images across builds.
+Build logs and check reports are available for review; rebuilding independently is recommended. SHA256 verifies file integrity only. Static ABI checks do not establish runtime compatibility or guarantee bit-for-bit identical builds. The reorganized workflow has not yet been fully rebuilt.

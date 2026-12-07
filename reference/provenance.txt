@@ -1,6 +1,11 @@
 Stock reference:
-  Source: LineageOS/android_kernel_xiaomi_sm8550 @ 093e3da978e7b954d041a261d40975957c7fe6f1
-  Stock build: https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47538818771
+  Upstream: LineageOS/android_kernel_xiaomi_sm8550 (lineage-23.2)
+  Source commit: 093e3da978e7b954d041a261d40975957c7fe6f1
+  Kernel release: 5.15.211-g093e3da978e7
+  Reference ROM: 23.2-20260910-microG-fuxi
+  Successful stock rebuild: https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47538818771
+  Build repository commit: b926d0f8cd0c02b7690b3c7c4e312f9140391919
   Normalized stock config confirmed against the final cumulative build's config-los.
   17412 exported symbols; module_layout CRC 0x0222dd63.
   Config normalization omits only CONFIG_PAHOLE_VERSION.
+  This reference is from a stock LOS rebuild, not an official signed ROM image.
