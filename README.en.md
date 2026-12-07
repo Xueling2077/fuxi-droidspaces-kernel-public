@@ -48,6 +48,10 @@ CUBIC remains the default congestion control; the original scheduling and therma
 
 A failed config or ABI check prevents staging a deployment `Image`. Do not change existing baseline entries to hide compatibility changes.
 
+## LineageOS 24.0 (in progress)
+
+The independent 24.0 target pins [`4c4b5e60e7e9`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/commit/4c4b5e60e7e95e8fedb4cb44969ee2d20a66bdff) (Linux 5.15.223) and the candidate Android Clang `r584948`. Select **Fuxi LOS 24.0 reference build** in Actions. This branch builds both stock and expansion independently and compares their config and ABI. Only reference reports are uploaded until the new baseline is reviewed; do not flash a 23.2 Image on 24.0 based on its KMI alone. [24.0 source lock](targets/lineage-24.0/source-lock.env) · [Provenance](targets/lineage-24.0/provenance.txt).
+
 ## Build
 
 Include the `expansion` branch when forking, then select **Fuxi kernel build → Run workflow → expansion** in Actions.

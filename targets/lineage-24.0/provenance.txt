@@ -1,0 +1,10 @@
+LOS 24.0 candidate (not a validated baseline):
+  Kernel: https://github.com/LineageOS/android_kernel_xiaomi_sm8550/commit/4c4b5e60e7e95e8fedb4cb44969ee2d20a66bdff
+  fuxi device: https://github.com/LineageOS/android_device_xiaomi_fuxi/commit/c9b2c8f78d072ffc97749a9d35881df74a33e511
+  sm8550-common: https://github.com/LineageOS/android_device_xiaomi_sm8550-common/commit/5608beeafde370f00242f0accc1271e6553b6343
+  BoardConfig retains gki_defconfig, vendor/kalama_GKI.config and vendor/fuxi_GKI.config.
+  Compiler candidate: Soong default clang-r584948, AOSP android-17.0.0_r1 prebuilts commit 29182889399818f97baa65ea238c80e8117981eb.
+  https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+/29182889399818f97baa65ea238c80e8117981eb/clang-r584948/
+  No matching ROM runtime config or vendor modules have been checked.
+  Existing four expansion patches passed git apply --check on the relevant source files at the pinned commit.
+  First full builds collect configs and Module.symvers only; review and pin independent 24.0 references before publishing a deployable Image.

@@ -48,6 +48,10 @@
 
 配置或 ABI 检查失败时不会输出部署用 `Image`。不得通过修改既有基线来掩盖兼容性变化。
 
+## LineageOS 24.0（适配中）
+
+24.0 独立目标锁定 [`4c4b5e60e7e9`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/commit/4c4b5e60e7e95e8fedb4cb44969ee2d20a66bdff)（Linux 5.15.223）及候选 Android Clang `r584948`。在 Actions 中选择 **Fuxi LOS 24.0 reference build**，本分支分别构建原版与扩展版并比较配置及 ABI。新基线审核通过前仅上传参考报告，不输出可刷入镜像；不要仅凭 KMI 一致在 24.0 上刷入 23.2 的 Image。[24.0 版本锁定](targets/lineage-24.0/source-lock.env) · [基线来源](targets/lineage-24.0/provenance.txt)。
+
 ## 构建
 
 Fork 时包含 `expansion` 分支，在 Actions 中选择 **Fuxi kernel build → Run workflow → expansion**。
