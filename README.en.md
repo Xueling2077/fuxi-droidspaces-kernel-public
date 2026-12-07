@@ -21,11 +21,11 @@ This project provides only the kernel. Droidspaces and root access must be insta
 | Windows compatibility | NTSync |
 | Virtual I/O and observability | VirtIO PCI/MMIO, Block/Net/Console/SCSI/VSOCK, VHOST_NET, DAMON |
 
-The cumulative build enables 147 additional settings (including dependencies) and uses four source patches for SYSVIPC and nftables KABI layout adaptations and the NTSync backport. The historical build retains all 17,412 stock exports and adds 782, with no changes to existing CRCs or export metadata.
+The cumulative build enables 147 additional settings (including dependencies) and uses four source patches for SYSVIPC and nftables KABI layout adaptations and the NTSync backport. Both versions have the same 283 config differences. The 23.2 and 24.0 reference builds retain all 17,412 and 17,478 stock exports respectively, adding 782 and 783 exports without changing existing CRCs or export metadata.
 
 CUBIC remains the default congestion control; the original scheduling and thermal policies are retained. KVM is not unlocked. Kernel support alone does not guarantee userspace functionality.
 
-[Full expansion configuration](configs/expansion.config) · [Source patches](patches/) · [Config delta](reference/expansion-config-delta.tsv)
+[Full expansion configuration](configs/expansion.config) · [Source patches](patches/) · [23.2 config delta](reference/expansion-config-delta.tsv) · [24.0 config delta](targets/lineage-24.0/reference/expansion-config-delta.tsv)
 
 ## Project structure
 
@@ -33,30 +33,34 @@ CUBIC remains the default congestion control; the original scheduling and therma
 | --- | --- |
 | [`configs/`](configs/) | Kernel release metadata and expansion settings |
 | [`patches/`](patches/) | Ordered source patches |
-| [`reference/`](reference/) | Config deltas, hashes, ABI baseline and provenance |
+| [`reference/`](reference/) | LOS 23.2 config deltas, hashes, ABI baseline and provenance |
+| [`targets/lineage-24.0/`](targets/lineage-24.0/) | Independent LOS 24.0 version lock, metadata and references |
 | [`scripts/`](scripts/) | Build, configuration and ABI checks |
 | [`tests/`](tests/) | Layout checks and NTSync selftest |
 | [`source-lock.env`](source-lock.env) / [`build-profile`](build-profile) | Version lock and build profile |
-| [`.github/workflows/build.yml`](.github/workflows/build.yml) | Actions build workflow |
+| [`.github/workflows/`](.github/workflows/) | Actions workflows by LOS version |
 
 ## Adding extensions
 
+Review each supported LOS version independently. The reference directories are `reference/` for 23.2 and `targets/lineage-24.0/reference/` for 24.0.
+
 1. **Configuration**: add the required Kconfig options and dependencies to [configs/expansion.config](configs/expansion.config).
 2. **Patches**: for source modifications or backports, add numbered patches to [patches/](patches/) and adjust the patch-count check and new-file diff tracking in [configure.sh](scripts/configure.sh).
-3. **Config baseline**: run a build and review `config.diff`, `config-los` and `config-built` in the diagnostic artifact. Only after review, update `reference/expansion-config-delta.tsv` and `reference/expansion-config-sha256.txt`. See [check-config.py](scripts/check-config.py) for config hashing.
-4. **ABI baseline**: rebuild and review `abi-summary.json`, `abi-diff.tsv` and `Module.symvers`. If there are only reviewed new exports, append them to `reference/extension-exports.tsv` and update the expected counts in [check-abi.py](scripts/check-abi.py). Do not relax the checks for existing exports.
+3. **Config baseline**: run a build and review `config.diff`, `config-los` and `config-built` in the diagnostic artifact. Only after review, update `expansion-config-delta.tsv` and `expansion-config-sha256.txt`. See [check-config.py](scripts/check-config.py) for config hashing.
+4. **ABI baseline**: rebuild and review `abi-summary.json`, `abi-diff.tsv` and `Module.symvers`. If there are only reviewed new exports, append them to `extension-exports.tsv` and update the target's expected counts (23.2: [check-abi.py](scripts/check-abi.py); 24.0: [export-counts.json](targets/lineage-24.0/reference/export-counts.json)). Do not relax the checks for existing exports.
 
 A failed config or ABI check prevents staging a deployment `Image`. Do not change existing baseline entries to hide compatibility changes.
 
-## LineageOS 24.0 (in progress)
-
-The independent 24.0 target pins [`4c4b5e60e7e9`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/commit/4c4b5e60e7e95e8fedb4cb44969ee2d20a66bdff) (Linux 5.15.223) and the candidate Android Clang `r584948`. Select **Fuxi LOS 24.0 reference build** in Actions. This branch builds both stock and expansion independently and compares their config and ABI. Only reference reports are uploaded until the new baseline is reviewed; do not flash a 23.2 Image on 24.0 based on its KMI alone. [24.0 source lock](targets/lineage-24.0/source-lock.env) · [Provenance](targets/lineage-24.0/provenance.txt).
-
 ## Build
 
-Include the `expansion` branch when forking, then select **Fuxi kernel build → Run workflow → expansion** in Actions.
+Include the `expansion` branch when forking, select the matching workflow in Actions, then **Run workflow → expansion**.
 
-The [workflow](.github/workflows/build.yml) invokes the [build script](scripts/build.sh):
+| LOS | Workflow | Artifact |
+| --- | --- | --- |
+| 23.2 | [Fuxi kernel build](.github/workflows/build.yml) | `fuxi-expansion-5.15.211` |
+| 24.0 | [Fuxi LOS 24.0 build](.github/workflows/build-los24.yml) | `fuxi-expansion-5.15.223` |
+
+The workflows invoke the [build script](scripts/build.sh):
 
 ```text
 Fetch pinned source and toolchain
@@ -68,8 +72,8 @@ Fetch pinned source and toolchain
 → Build NTSync selftest and upload artifacts
 ```
 
-Download `fuxi-expansion-5.15.211` after success (retained for seven days). If the build fails, review the reports and logs in `fuxi-expansion-diagnostics`.
+Artifacts are retained for seven days. If a build fails, review the `*-diagnostics` artifact.
 
-[Expansion baseline provenance](reference/provenance.txt) · [Historical successful build](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47654573218)
+[23.2 provenance](reference/provenance.txt) · [23.2 successful build](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47654573218) · [24.0 provenance](targets/lineage-24.0/provenance.txt) · [24.0 reference build](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47757370586)
 
-The historical cumulative expansion build has been confirmed to boot on a Xiaomi 13. Full runtime regression testing and a complete rebuild of the reorganized workflow are still pending.
+The 23.2 cumulative expansion has been confirmed to boot on a Xiaomi 13. The 24.0 reference builds passed all static config and ABI checks but have not been tested on device.

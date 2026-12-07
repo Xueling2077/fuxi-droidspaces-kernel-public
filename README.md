@@ -21,11 +21,11 @@
 | Windows 兼容层 | NTSync |
 | 虚拟化 I/O 与观测 | VirtIO PCI/MMIO、Block/Net/Console/SCSI/VSOCK、VHOST_NET、DAMON |
 
-累计新增启用 147 项配置（含依赖），通过 4 个源码补丁实现 SYSVIPC、nftables 的 KABI 布局适配及 NTSync 移植。历史构建保留全部 17,412 个原版导出符号，新增 782 个，原有 CRC 及导出属性不变。
+累计新增启用 147 项配置（含依赖），通过 4 个源码补丁实现 SYSVIPC、nftables 的 KABI 布局适配及 NTSync 移植。两个版本的 283 项配置差异一致。23.2 与 24.0 基线构建分别完整保留 17,412 与 17,478 个原版导出符号，新增 782 与 783 个，原有 CRC 及导出属性不变。
 
 保留 CUBIC 默认拥塞控制、原有调度与温控策略，不解锁 KVM。内核支持不代表相应用户空间功能已经可用。
 
-[完整扩展配置](configs/expansion.config) · [源码补丁](patches/) · [配置差异](reference/expansion-config-delta.tsv)
+[完整扩展配置](configs/expansion.config) · [源码补丁](patches/) · [23.2 配置差异](reference/expansion-config-delta.tsv) · [24.0 配置差异](targets/lineage-24.0/reference/expansion-config-delta.tsv)
 
 ## 项目结构
 
@@ -33,30 +33,34 @@
 | --- | --- |
 | [`configs/`](configs/) | 内核版本标识和扩展配置 |
 | [`patches/`](patches/) | 按序应用的源码补丁 |
-| [`reference/`](reference/) | 配置差异、哈希、ABI 基线及来源 |
+| [`reference/`](reference/) | LOS 23.2 配置差异、哈希、ABI 基线及来源 |
+| [`targets/lineage-24.0/`](targets/lineage-24.0/) | LOS 24.0 独立版本锁定、版本标识及基线 |
 | [`scripts/`](scripts/) | 构建及配置、ABI 检查 |
 | [`tests/`](tests/) | 结构布局检查及 NTSync 自测试 |
 | [`source-lock.env`](source-lock.env) / [`build-profile`](build-profile) | 版本锁定及构建类型 |
-| [`.github/workflows/build.yml`](.github/workflows/build.yml) | Actions 构建工作流 |
+| [`.github/workflows/`](.github/workflows/) | 各 LOS 版本的 Actions 构建工作流 |
 
 ## 添加扩展
 
+分别验证各 LOS 版本。23.2 基线位于 `reference/`，24.0 基线位于 `targets/lineage-24.0/reference/`。
+
 1. **配置**：在 [configs/expansion.config](configs/expansion.config) 中添加功能所需的 Kconfig 选项及依赖。
 2. **补丁**：如需修改或移植源码，将编号补丁放入 [patches/](patches/)，同步调整 [configure.sh](scripts/configure.sh) 的补丁数量检查和新增文件的 diff 记录。
-3. **配置基线**：运行构建，检查诊断产物中的 `config.diff`、`config-los`、`config-built`；审查通过后才更新 `reference/expansion-config-delta.tsv` 与 `reference/expansion-config-sha256.txt`。配置哈希计算见 [check-config.py](scripts/check-config.py)。
-4. **ABI 基线**：重新构建并检查 `abi-summary.json`、`abi-diff.tsv` 及 `Module.symvers`。若仅有经审查的新增符号，追加到 `reference/extension-exports.tsv` 并更新 [check-abi.py](scripts/check-abi.py) 中的预期数量；不得放宽原有符号检查。
+3. **配置基线**：运行构建，检查诊断产物中的 `config.diff`、`config-los`、`config-built`；审查通过后才更新 `expansion-config-delta.tsv` 与 `expansion-config-sha256.txt`。配置哈希计算见 [check-config.py](scripts/check-config.py)。
+4. **ABI 基线**：重新构建并检查 `abi-summary.json`、`abi-diff.tsv` 及 `Module.symvers`。若仅有经审查的新增符号，追加到 `extension-exports.tsv` 并更新对应版本预期数量（23.2：[check-abi.py](scripts/check-abi.py)；24.0：[export-counts.json](targets/lineage-24.0/reference/export-counts.json)）；不得放宽原有符号检查。
 
 配置或 ABI 检查失败时不会输出部署用 `Image`。不得通过修改既有基线来掩盖兼容性变化。
 
-## LineageOS 24.0（适配中）
-
-24.0 独立目标锁定 [`4c4b5e60e7e9`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/commit/4c4b5e60e7e95e8fedb4cb44969ee2d20a66bdff)（Linux 5.15.223）及候选 Android Clang `r584948`。在 Actions 中选择 **Fuxi LOS 24.0 reference build**，本分支分别构建原版与扩展版并比较配置及 ABI。新基线审核通过前仅上传参考报告，不输出可刷入镜像；不要仅凭 KMI 一致在 24.0 上刷入 23.2 的 Image。[24.0 版本锁定](targets/lineage-24.0/source-lock.env) · [基线来源](targets/lineage-24.0/provenance.txt)。
-
 ## 构建
 
-Fork 时包含 `expansion` 分支，在 Actions 中选择 **Fuxi kernel build → Run workflow → expansion**。
+Fork 时包含 `expansion` 分支，选择对应工作流，再选择 **Run workflow → expansion**。
 
-[工作流](.github/workflows/build.yml) 调用 [构建脚本](scripts/build.sh)，依次执行：
+| LOS | 工作流 | 产物 |
+| --- | --- | --- |
+| 23.2 | [Fuxi kernel build](.github/workflows/build.yml) | `fuxi-expansion-5.15.211` |
+| 24.0 | [Fuxi LOS 24.0 build](.github/workflows/build-los24.yml) | `fuxi-expansion-5.15.223` |
+
+工作流调用 [构建脚本](scripts/build.sh)，依次执行：
 
 ```text
 锁定源码与工具链
@@ -68,8 +72,8 @@ Fork 时包含 `expansion` 分支，在 Actions 中选择 **Fuxi kernel build �
 → 编译 NTSync 自测试、上传产物
 ```
 
-成功后下载 `fuxi-expansion-5.15.211`（保留 7 天）。失败时检查 `fuxi-expansion-diagnostics` 中的报告与日志。
+产物保留 7 天。失败时检查 `*-diagnostics` 产物的报告和日志。
 
-[扩展基线来源](reference/provenance.txt) · [历史成功构建](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47654573218)
+[23.2 基线来源](reference/provenance.txt) · [23.2 成功构建](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47654573218) · [24.0 基线来源](targets/lineage-24.0/provenance.txt) · [24.0 基线构建](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47757370586)
 
-历史累计扩展版已在小米 13 上确认启动；完整功能回归与整理后工作流的全量构建尚未完成。
+23.2 累计扩展版已在小米 13 上确认启动，24.0 基线构建已通过静态配置及 ABI 检查，尚未进行真机验证。

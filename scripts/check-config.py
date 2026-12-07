@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Enforce the reviewed LOS config and exact cumulative expansion delta."""
 import hashlib
+import os
 import sys
 from pathlib import Path
 
@@ -27,13 +28,20 @@ def digest(settings):
 root, stock, built = map(Path, sys.argv[1:4])
 profile = (root / "build-profile").read_text().strip()
 baseline, actual = parse(stock), parse(built)
-reference = root / "reference"
+target = os.environ.get("LOS_TARGET", "23.2")
+if target == "23.2":
+    target_dir = root
+elif target == "24.0":
+    target_dir = root / "targets/lineage-24.0"
+else:
+    sys.exit("Unknown LOS target: " + target)
+reference = target_dir / "reference"
 if digest(baseline) != (reference / "stock-config-sha256.txt").read_text().strip():
     sys.exit("LOS config differs from the pinned successful baseline: " + digest(baseline))
 delta = {(k, baseline.get(k, "<absent>"), actual.get(k, "<absent>"))
          for k in baseline.keys() | actual.keys() if baseline.get(k) != actual.get(k)}
 expected = set()
-fragments = [root / "configs/metadata.config"]
+fragments = [target_dir / "configs/metadata.config"]
 if profile == "expansion":
     expected = {tuple(line.split("\t")) for line in
                 (reference / "expansion-config-delta.tsv").read_text().splitlines()}

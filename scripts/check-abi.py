@@ -2,12 +2,26 @@
 """Compare stock and cumulative extension exports; reject any incompatible change."""
 import gzip
 import json
+import os
 import sys
 from pathlib import Path
 
 root, candidate_file, kernel, output = map(Path, sys.argv[1:5])
 profile = (root / "build-profile").read_text().strip()
-reference = root / "reference"
+target = os.environ.get("LOS_TARGET", "23.2")
+if target == "23.2":
+    target_dir = root
+elif target == "24.0":
+    target_dir = root / "targets/lineage-24.0"
+else:
+    sys.exit("Unknown LOS target: " + target)
+reference = target_dir / "reference"
+if target == "24.0":
+    counts = json.loads((reference / "export-counts.json").read_text())
+    expected_stock = counts["stock"]
+    expected_expansion = counts["expansion"]
+else:
+    expected_stock, expected_expansion = 17412, 18194
 ref = {}
 
 
@@ -21,17 +35,17 @@ def add(lines):
 
 with gzip.open(reference / "stock-exports.tsv.gz", "rt") as f:
     add(f)
-if len(ref) != 17412:
+if len(ref) != expected_stock:
     raise ValueError("Incomplete stock baseline")
 stock_count = len(ref)
 if profile == "expansion":
     with (reference / "extension-exports.tsv").open() as f:
         add(f)
-    if len(ref) != 18194:
+    if len(ref) != expected_expansion:
         raise ValueError("Incomplete cumulative extension baseline")
-    expected_count = 18194
+    expected_count = expected_expansion
 elif profile == "stock":
-    expected_count = 17412
+    expected_count = expected_stock
 else:
     raise ValueError("Unknown build profile")
 
