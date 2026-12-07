@@ -2,12 +2,12 @@
 
 [简体中文](README.md) | **English**
 
-Build the LineageOS kernel for the Xiaomi 13 (fuxi) on GitHub Actions, without maintaining a full kernel source tree in this repository.
+Build the LineageOS kernel for the Xiaomi 13 (fuxi) on GitHub Actions, without maintaining a full kernel source tree in this repository. The project started by enabling kernel features needed by [Droidspaces](https://github.com/ravindu644/Droidspaces-OSS) to run Linux distributions in containers on Android, and later added other general-purpose kernel extensions.
 
 | Branch | Purpose |
 | --- | --- |
 | `main` | Stock LOS baseline build, without kernel source or feature configuration changes |
-| [`expansion`](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/blob/expansion/README.en.md) | Additional kernel features with the existing KMI preserved |
+| [`expansion`](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/blob/expansion/README.en.md) | Droidspaces-related container support and other kernel extensions, preserving the existing KMI |
 
 ## Compatibility
 

@@ -2,12 +2,12 @@
 
 **简体中文** | [English](README.en.md)
 
-使用 GitHub Actions 构建小米 13（fuxi）的 LineageOS 内核，不在本仓库维护完整内核源码。
+使用 GitHub Actions 构建小米 13（fuxi）的 LineageOS 内核，不在本仓库维护完整内核源码。项目最初用于补齐 [Droidspaces](https://github.com/ravindu644/Droidspaces-OSS) 所需的内核功能，使 Android 能通过容器运行 Linux 发行版，随后逐步加入其他通用内核扩展。
 
 | 分支 | 用途 |
 | --- | --- |
 | `main` | 原版 LOS 基线构建，不修改内核源码及功能配置 |
-| [`expansion`](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/blob/expansion/README.md) | 在保持原有 KMI 的前提下扩展内核功能 |
+| [`expansion`](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/blob/expansion/README.md) | Droidspaces 相关容器支持及其他内核扩展，保持原有 KMI |
 
 ## 适用范围
 
