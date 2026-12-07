@@ -7,17 +7,46 @@
 - `main`：原版 LineageOS 内核构建。
 - [`expansion`](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/tree/expansion)：在原版基础上的功能扩展。
 
+## 适用范围
+
+| 项目 | 基线 |
+| --- | --- |
+| 设备 | 小米 13（`fuxi`，SM8550） |
+| 系统 | LineageOS 23.2 |
+| 参考 ROM | `23.2-20260910-microG-fuxi` |
+| 上游分支 | [`lineage-23.2`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/tree/lineage-23.2) |
+| 上游提交 | [`093e3da978e7`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/commit/093e3da978e7b954d041a261d40975957c7fe6f1) |
+| 内核标识 | `5.15.211-g093e3da978e7` |
+| 编译器 | Android Clang `r563880c` |
+
+刷入前，在 Android 的终端或 `adb shell` 中检查：
+
+```sh
+getprop ro.product.device    # fuxi
+getprop ro.lineage.version   # 参考 ROM 见上表
+uname -r                     # 5.15.211-g093e3da978e7
+```
+
+ROM 日期早于或晚于参考版本，不代表一定兼容。应确认设备、内核标识、实际源码基线及原厂模块均匹配；内核标识相同也不是充分条件。
+
+如果当前运行的是原版内核，可在本仓库 `main` 分支的本地目录中进一步检查配置（需设备启用并允许读取 `/proc/config.gz`、电脑安装 ADB 和 Python 3）：
+
+```sh
+adb exec-out 'zcat /proc/config.gz' > running.config
+python3 scripts/check-config.py . running.config running.config
+```
+
+出现 `stock: config gate passed` 表示配置符合已锁定的原版基线。若配置不同或无法确认源码和模块兼容性，先不要刷入。
+
 ## 构建原理
 
 1. 从 [LineageOS 内核仓库](https://github.com/LineageOS/android_kernel_xiaomi_sm8550) 拉取指定提交，使用 Android 官方 Clang 编译器。版本统一在 [source-lock.env](source-lock.env) 中锁定。
 2. 合并原版 `gki_defconfig`、`kalama_GKI.config` 和 `fuxi_GKI.config`，保持原有内核版本、功能配置及 KMI，不应用功能补丁。
 3. 在 GitHub Actions 中使用低内存构建策略完成 `Image` 和模块编译，检查通过后上传构建产物与日志。
 
-当前基线：Linux 5.15.211（`093e3da978e7`），Android Clang `r563880c`。
-
 ## 构建
 
-Fork 本仓库，在 [Actions](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/workflows/build.yml) 中选择 **Fuxi kernel build → Run workflow → main**，完成后从 Artifacts 下载产物。
+Fork 本仓库，在自己的仓库中打开 Actions，选择 **Fuxi kernel build → Run workflow → main**，完成后从 Artifacts 下载产物。[工作流](.github/workflows/build.yml)
 
 `Image` 是原始内核镜像，并非可直接刷入的 `boot.img`；应使用对应 ROM 的启动镜像重新封装，保留原厂模块。
 
