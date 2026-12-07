@@ -1,9 +1,14 @@
 Stock reference:
-  Source: LineageOS/android_kernel_xiaomi_sm8550 @ 093e3da978e7b954d041a261d40975957c7fe6f1
-  Stock build: https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47538818771
+  Upstream: LineageOS/android_kernel_xiaomi_sm8550 (lineage-23.2)
+  Source commit: 093e3da978e7b954d041a261d40975957c7fe6f1
+  Kernel release: 5.15.211-g093e3da978e7
+  Reference ROM: 23.2-20260910-microG-fuxi
+  Successful stock rebuild: https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47538818771
+  Build repository commit: b926d0f8cd0c02b7690b3c7c4e312f9140391919
   Normalized stock config confirmed against the final cumulative build's config-los.
   17412 exported symbols; module_layout CRC 0x0222dd63.
   Config normalization omits only CONFIG_PAHOLE_VERSION.
+  This reference is from a stock LOS rebuild, not an official signed ROM image.
 
 Cumulative expansion reference:
   Source of reviewed expansion: 970c1d12b25d4f3dca41ba2154a3d02103d6cdd7
@@ -11,7 +16,7 @@ Cumulative expansion reference:
   Artifact ID: 15990638790
   Artifact ZIP SHA256: d861aeff479d734a1dee209efd522323b90b7af33effc7a9d409e3b881772ec8
   Image SHA256: dbc03c346dc3a3fe6f75556d37df9d0958231c0b710abd2023f1f3eb70939d0a
-  User confirmed the final version boots on their Xiaomi 13; full runtime feature testing remains outstanding.
+  The maintainer confirmed that the historical cumulative expansion build boots on a Xiaomi 13; full runtime regression testing remains outstanding.
   Config: 283 differences, 147 newly enabled settings, no loss of previous enabled settings.
   ABI: all 17412 stock exports retained without CRC or export metadata changes; 782 additional exports.
   extension-exports.tsv pins all 782 additional exports from the successful build's Module.symvers.

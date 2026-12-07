@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | **English**
 
-This branch extends the stock LineageOS kernel using configuration fragments and source patches while preserving the original KMI. See [main](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/tree/main) for the base version, compatibility and verification.
+Extend the stock LOS kernel through Kconfig settings and source patches while preserving the existing KMI. See the [base version, compatibility and verification](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/blob/main/README.en.md).
 
 ## Directory structure
 
@@ -10,11 +10,11 @@ This branch extends the stock LineageOS kernel using configuration fragments and
 .
 ├── .github/workflows/build.yml  # Actions workflow
 ├── configs/
-│   ├── metadata.config        # Kernel release identifier
-│   └── expansion.config       # Additional Kconfig settings
+│   ├── metadata.config         # Release identifier
+│   └── expansion.config        # Additional configuration
 ├── patches/                    # Ordered source patches
 ├── reference/                  # Config deltas, ABI baseline and provenance
-├── scripts/                    # Build, config and ABI checks
+├── scripts/                    # Build and checks
 ├── tests/                      # Layout checks and NTSync selftest
 ├── build-profile               # expansion
 └── source-lock.env             # Pinned source and toolchain
@@ -22,27 +22,31 @@ This branch extends the stock LineageOS kernel using configuration fragments and
 
 ## Adding extensions
 
-1. For existing kernel features, edit [configs/expansion.config](configs/expansion.config) and add the required Kconfig options and dependencies.
-2. For source changes or backports, add a numbered patch to [patches/](patches/). If the patch count or newly added files change, update the patch-count check and new-file diff tracking in [scripts/configure.sh](scripts/configure.sh).
-3. Start a build and review `config.diff` to confirm all changes and dependencies are intended. Update `reference/expansion-config-delta.tsv` and `reference/expansion-config-sha256.txt` only after review.
-4. The ABI check must pass before `Image` is produced. If only new symbols are added, review `abi-diff.tsv` and `Module.symvers`, then update `reference/extension-exports.tsv` and the expected counts in [scripts/check-abi.py](scripts/check-abi.py). Do not update the baseline to bypass CRC or export metadata changes to existing symbols.
+1. **Configuration**: add the required Kconfig options and dependencies to [configs/expansion.config](configs/expansion.config).
+2. **Patches**: for source modifications or backports, add numbered patches to [patches/](patches/) and adjust the patch-count check and new-file diff tracking in [configure.sh](scripts/configure.sh).
+3. **Config baseline**: run a build and review `config.diff`, `config-los` and `config-built` in the diagnostic artifact. Only after review, update `reference/expansion-config-delta.tsv` and `reference/expansion-config-sha256.txt`. See [check-config.py](scripts/check-config.py) for config hashing.
+4. **ABI baseline**: rebuild and review `abi-summary.json`, `abi-diff.tsv` and `Module.symvers`. If there are only reviewed new exports, append them to `reference/extension-exports.tsv` and update the expected counts in [check-abi.py](scripts/check-abi.py). Do not relax the checks for existing exports.
+
+A failed config or ABI check prevents staging a deployment `Image`. Do not change existing baseline entries to hide compatibility changes.
 
 ## Build
 
-Open Actions in your fork and select **Fuxi kernel build → Run workflow → expansion**.
+Include the `expansion` branch when forking, then select **Fuxi kernel build → Run workflow → expansion** in Actions.
 
-The [workflow](.github/workflows/build.yml) invokes the [build script](scripts/build.sh) and runs the following pipeline:
+The [workflow](.github/workflows/build.yml) invokes the [build script](scripts/build.sh):
 
 ```text
-Fetch pinned LOS source and Clang
+Fetch pinned source and toolchain
 → Generate stock configuration
-→ Apply source patches
-→ Merge expansion configuration and check the delta
+→ Apply patches and merge expansion configuration
+→ Check configuration
 → Build Image and modules
 → Check ABI
-→ Build the NTSync selftest and upload artifacts
+→ Build NTSync selftest and upload artifacts
 ```
 
-Download `fuxi-expansion-5.15.211` from Artifacts after success. If a check fails, review the diagnostic artifact's configuration, ABI report and build logs. See [main](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/tree/main) for raw `Image` repacking and compatibility requirements.
+Download `fuxi-expansion-5.15.211` after success (retained for seven days). If the build fails, review the reports and logs in `fuxi-expansion-diagnostics`.
 
-[Current expansion baseline](reference/provenance.txt)
+[Expansion baseline provenance](reference/provenance.txt) · [Historical successful build](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47654573218)
+
+The historical cumulative expansion build has been confirmed to boot on a Xiaomi 13. Full runtime regression testing and a complete rebuild of the reorganized workflow are still pending.
