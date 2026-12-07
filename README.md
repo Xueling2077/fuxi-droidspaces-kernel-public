@@ -4,21 +4,36 @@
 
 通过 Kconfig 配置和源码补丁扩展原版 LOS 内核，同时保持原有 KMI。[基础版本、适用范围与验证方法](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/blob/main/README.md)。
 
-## 目录结构
+## 功能扩展
 
-```text
-.
-├── .github/workflows/build.yml  # Actions 工作流
-├── configs/
-│   ├── metadata.config         # 版本标识
-│   └── expansion.config        # 扩展配置
-├── patches/                    # 按编号应用的源码补丁
-├── reference/                  # 配置差异、ABI 基线及来源
-├── scripts/                    # 构建与检查
-├── tests/                      # 布局检查与 NTSync 自测试
-├── build-profile               # expansion
-└── source-lock.env             # 源码与工具链版本锁定
-```
+| 类别 | 相对原版新增的内核支持 |
+| --- | --- |
+| 容器与 Linux 用户空间 | System V IPC、POSIX 消息队列、PID/IPC/User Namespace、devtmpfs、tmpfs ACL/xattr |
+| 网络 | MACVLAN、VXLAN、IPSet、IPv6 NAT、BBR、CAKE、PIE |
+| 防火墙 | nftables（IPv4/IPv6/INET/ARP/Bridge/Netdev）、NAT、TPROXY、iptables-nft 兼容 |
+| USB 外设 | CH341、CP210x、FTDI、PL2303、Option、RNDIS Host、MBIM、QMI WWAN、USB/IP |
+| 本地文件系统 | NTFS3、ISO9660/Joliet、UDF、SquashFS、Btrfs、XFS |
+| 网络文件系统 | CIFS（SMB 2.1/3）、NFS 3/4、9P 客户端 |
+| Windows 兼容层 | NTSync |
+| 虚拟化 I/O 与观测 | VirtIO PCI/MMIO、Block/Net/Console/SCSI/VSOCK、VHOST_NET、DAMON |
+
+累计新增启用 147 项配置（含依赖），通过 4 个源码补丁实现 SYSVIPC、nftables 的 KABI 布局适配及 NTSync 移植。历史构建保留全部 17,412 个原版导出符号，新增 782 个，原有 CRC 及导出属性不变。
+
+保留 CUBIC 默认拥塞控制、原有调度与温控策略，不解锁 KVM。内核支持不代表相应用户空间功能已经可用。
+
+[完整扩展配置](configs/expansion.config) · [源码补丁](patches/) · [配置差异](reference/expansion-config-delta.tsv)
+
+## 项目结构
+
+| 路径 | 用途 |
+| --- | --- |
+| [`configs/`](configs/) | 内核版本标识和扩展配置 |
+| [`patches/`](patches/) | 按序应用的源码补丁 |
+| [`reference/`](reference/) | 配置差异、哈希、ABI 基线及来源 |
+| [`scripts/`](scripts/) | 构建及配置、ABI 检查 |
+| [`tests/`](tests/) | 结构布局检查及 NTSync 自测试 |
+| [`source-lock.env`](source-lock.env) / [`build-profile`](build-profile) | 版本锁定及构建类型 |
+| [`.github/workflows/build.yml`](.github/workflows/build.yml) | Actions 构建工作流 |
 
 ## 添加扩展
 

@@ -4,21 +4,36 @@
 
 Extend the stock LOS kernel through Kconfig settings and source patches while preserving the existing KMI. See the [base version, compatibility and verification](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/blob/main/README.en.md).
 
-## Directory structure
+## Kernel extensions
 
-```text
-.
-├── .github/workflows/build.yml  # Actions workflow
-├── configs/
-│   ├── metadata.config         # Release identifier
-│   └── expansion.config        # Additional configuration
-├── patches/                    # Ordered source patches
-├── reference/                  # Config deltas, ABI baseline and provenance
-├── scripts/                    # Build and checks
-├── tests/                      # Layout checks and NTSync selftest
-├── build-profile               # expansion
-└── source-lock.env             # Pinned source and toolchain
-```
+| Category | Added kernel support relative to stock |
+| --- | --- |
+| Containers and Linux userspace | System V IPC, POSIX message queues, PID/IPC/User namespaces, devtmpfs, tmpfs ACL/xattr |
+| Networking | MACVLAN, VXLAN, IPSet, IPv6 NAT, BBR, CAKE, PIE |
+| Firewall | nftables (IPv4/IPv6/INET/ARP/Bridge/Netdev), NAT, TPROXY, iptables-nft compatibility |
+| USB peripherals | CH341, CP210x, FTDI, PL2303, Option, RNDIS Host, MBIM, QMI WWAN, USB/IP |
+| Local filesystems | NTFS3, ISO9660/Joliet, UDF, SquashFS, Btrfs, XFS |
+| Network filesystems | CIFS (SMB 2.1/3), NFS 3/4, 9P clients |
+| Windows compatibility | NTSync |
+| Virtual I/O and observability | VirtIO PCI/MMIO, Block/Net/Console/SCSI/VSOCK, VHOST_NET, DAMON |
+
+The cumulative build enables 147 additional settings (including dependencies) and uses four source patches for SYSVIPC and nftables KABI layout adaptations and the NTSync backport. The historical build retains all 17,412 stock exports and adds 782, with no changes to existing CRCs or export metadata.
+
+CUBIC remains the default congestion control; the original scheduling and thermal policies are retained. KVM is not unlocked. Kernel support alone does not guarantee userspace functionality.
+
+[Full expansion configuration](configs/expansion.config) · [Source patches](patches/) · [Config delta](reference/expansion-config-delta.tsv)
+
+## Project structure
+
+| Path | Purpose |
+| --- | --- |
+| [`configs/`](configs/) | Kernel release metadata and expansion settings |
+| [`patches/`](patches/) | Ordered source patches |
+| [`reference/`](reference/) | Config deltas, hashes, ABI baseline and provenance |
+| [`scripts/`](scripts/) | Build, configuration and ABI checks |
+| [`tests/`](tests/) | Layout checks and NTSync selftest |
+| [`source-lock.env`](source-lock.env) / [`build-profile`](build-profile) | Version lock and build profile |
+| [`.github/workflows/build.yml`](.github/workflows/build.yml) | Actions build workflow |
 
 ## Adding extensions
 
