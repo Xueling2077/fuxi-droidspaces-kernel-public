@@ -6,9 +6,13 @@
 
 ## 功能扩展
 
+[Droidspaces](https://github.com/ravindu644/Droidspaces-OSS) 是 Android/Linux 容器运行时，可共享宿主内核运行带有 systemd 或 OpenRC 的 Linux 发行版，无需虚拟机。本分支参考其[内核配置指南](https://github.com/ravindu644/Droidspaces-OSS/blob/main/Documentation/Kernel-Configuration.md)，补齐容器相关配置，并通过 [SYSVIPC 补丁](patches/0001-droidspaces-sysvipc-kabi.patch) 利用 KABI 预留字段避免改变原有结构布局。
+
+本项目仅提供内核；Droidspaces 和 Root 需另行安装，可在 Droidspaces 的 Requirements 页面检查实际运行的内核支持情况。
+
 | 类别 | 相对原版新增的内核支持 |
 | --- | --- |
-| 容器与 Linux 用户空间 | System V IPC、POSIX 消息队列、PID/IPC/User Namespace、devtmpfs、tmpfs ACL/xattr |
+| Droidspaces 与 Linux 容器 | System V IPC、POSIX 消息队列、PID/IPC/User Namespace、devtmpfs、tmpfs ACL/xattr |
 | 网络 | MACVLAN、VXLAN、IPSet、IPv6 NAT、BBR、CAKE、PIE |
 | 防火墙 | nftables（IPv4/IPv6/INET/ARP/Bridge/Netdev）、NAT、TPROXY、iptables-nft 兼容 |
 | USB 外设 | CH341、CP210x、FTDI、PL2303、Option、RNDIS Host、MBIM、QMI WWAN、USB/IP |

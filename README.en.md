@@ -6,9 +6,13 @@ Extend the stock LOS kernel through Kconfig settings and source patches while pr
 
 ## Kernel extensions
 
+[Droidspaces](https://github.com/ravindu644/Droidspaces-OSS) is a container runtime for Android and Linux that runs Linux distributions with systemd or OpenRC on the host kernel without a virtual machine. This branch follows its [kernel configuration guide](https://github.com/ravindu644/Droidspaces-OSS/blob/main/Documentation/Kernel-Configuration.md), enables container-related settings and uses a [SYSVIPC patch](patches/0001-droidspaces-sysvipc-kabi.patch) to reuse reserved KABI fields without shifting existing structure members.
+
+This project provides only the kernel. Droidspaces and root access must be installed separately; use the Requirements screen in Droidspaces to check support on the running kernel.
+
 | Category | Added kernel support relative to stock |
 | --- | --- |
-| Containers and Linux userspace | System V IPC, POSIX message queues, PID/IPC/User namespaces, devtmpfs, tmpfs ACL/xattr |
+| Droidspaces and Linux containers | System V IPC, POSIX message queues, PID/IPC/User namespaces, devtmpfs, tmpfs ACL/xattr |
 | Networking | MACVLAN, VXLAN, IPSet, IPv6 NAT, BBR, CAKE, PIE |
 | Firewall | nftables (IPv4/IPv6/INET/ARP/Bridge/Netdev), NAT, TPROXY, iptables-nft compatibility |
 | USB peripherals | CH341, CP210x, FTDI, PL2303, Option, RNDIS Host, MBIM, QMI WWAN, USB/IP |
