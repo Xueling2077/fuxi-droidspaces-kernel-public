@@ -4,8 +4,21 @@ ROOT=$(cd -- "$(dirname -- "$0")/.." && pwd)
 SRC="$ROOT/work/kernel"
 OUT="$ROOT/work/out"
 ART="$ROOT/artifacts"
-source "$ROOT/source-lock.env"
-profile=$(cat "$ROOT/build-profile")
+# Select an independently pinned LOS target. The existing 23.2 path is unchanged.
+case "${LOS_TARGET:-23.2}" in
+  23.2)
+    TARGET_DIR="$ROOT"
+    profile=$(cat "$ROOT/build-profile")
+    ;;
+  24.0)
+    TARGET_DIR="$ROOT/targets/lineage-24.0"
+    profile="${KERNEL_PROFILE:-$(cat "$ROOT/build-profile")}"
+    # The stock comparison can also run on the expansion branch.
+    [[ "$profile" == stock || "$(cat "$ROOT/build-profile")" == expansion ]]
+    ;;
+  *) echo "Unknown LOS target: $LOS_TARGET" >&2; exit 1 ;;
+esac
+source "$TARGET_DIR/source-lock.env"
 [[ "$profile" == stock || "$profile" == expansion ]]
 TC="$ROOT/work/$CLANG_NAME"
 CLANG_ARCHIVE="$CLANG_REPO/+archive/$CLANG_COMMIT/$CLANG_NAME.tar.gz"
@@ -100,6 +113,14 @@ make "${args[@]}" -j"${JOBS:-$(nproc)}" Image modules
 stop_monitors
 trap - EXIT
 cp "$OUT/Module.symvers" "$OUT/modules.order" "$OUT/System.map" "$ART/"
+if [[ "${LOS_TARGET:-23.2}" == 24.0 ]]; then
+  # Bootstrap new references, never reuse old LOS CRCs or publish a deployable image.
+  python3 "$ROOT/scripts/check-los24.py" candidate "$ART"
+  sha256sum "$OUT/arch/arm64/boot/Image" | awk '{print $1}' > "$ART/candidate-image-sha256.txt"
+  printf '%s\n' 'LOS 24.0 REFERENCE CANDIDATE ONLY — NOT FOR FLASHING' > "$ART/STATUS.txt"
+  printf 'Reference build finished: '; date -Is
+  exit 0
+fi
 python3 "$ROOT/scripts/check-abi.py" "$ROOT" "$ART/Module.symvers" "$SRC" "$ART"
 # No Image is staged or uploaded on ABI gate failure.
 file "$OUT/arch/arm64/boot/Image" "$OUT/vmlinux"

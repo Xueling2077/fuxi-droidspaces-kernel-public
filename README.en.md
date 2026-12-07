@@ -40,6 +40,10 @@ python3 scripts/check-config.py . running.config running.config
 
 `stock: config gate passed` indicates a match with the baseline. Do not flash if compatibility cannot be established.
 
+## LineageOS 24.0 (in progress)
+
+The independent 24.0 target pins [`4c4b5e60e7e9`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/commit/4c4b5e60e7e95e8fedb4cb44969ee2d20a66bdff) (Linux 5.15.223) and the candidate Android Clang `r584948`. Select **Fuxi LOS 24.0 reference build** in Actions. This branch collects the stock reference. Only reference reports are uploaded until the new baseline is reviewed; do not flash a 23.2 Image on 24.0 based on its KMI alone. [24.0 source lock](targets/lineage-24.0/source-lock.env) · [Provenance](targets/lineage-24.0/provenance.txt).
+
 ## Build
 
 1. Fork this repository (include non-default branches if you need the expansion build) and enable Actions.
