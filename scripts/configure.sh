@@ -13,9 +13,7 @@ case "${LOS_TARGET:-23.2}" in
     ;;
   24.0)
     TARGET_DIR="$ROOT/targets/lineage-24.0"
-    profile="${KERNEL_PROFILE:-$(cat "$ROOT/build-profile")}"
-    # The stock comparison can also run on the expansion branch.
-    [[ "$profile" == stock || "$(cat "$ROOT/build-profile")" == expansion ]]
+    profile=$(cat "$ROOT/build-profile")
     ;;
   *) echo "Unknown LOS target: $LOS_TARGET" >&2; exit 1 ;;
 esac
@@ -43,11 +41,7 @@ if [[ "$profile" == stock ]]; then
 fi
 cp "$OUT/.config" "$ART/config-built"
 "$SRC/scripts/diffconfig" "$ART/config-los" "$ART/config-built" | tee "$ART/config.diff"
-if [[ "${LOS_TARGET:-23.2}" == 24.0 ]]; then
-  python3 "$ROOT/scripts/check-los24.py" config "$ROOT" "$profile" "$ART"
-else
-  python3 "$ROOT/scripts/check-config.py" "$ROOT" "$ART/config-los" "$ART/config-built"
-fi
+python3 "$ROOT/scripts/check-config.py" "$ROOT" "$ART/config-los" "$ART/config-built"
 release=$(make -s "${args[@]}" kernelrelease)
 [[ "$release" == "$KERNEL_RELEASE" ]] || { echo "Unexpected release: $release"; exit 1; }
 printf '%s\n' "$KERNEL_COMMIT" > "$ART/source-commit.txt"

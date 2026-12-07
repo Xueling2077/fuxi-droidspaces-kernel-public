@@ -11,15 +11,16 @@ Build the LineageOS kernel for the Xiaomi 13 (fuxi) on GitHub Actions, without m
 
 ## Compatibility
 
-| Item | Baseline |
-| --- | --- |
-| Device | Xiaomi 13 (`fuxi`, SM8550) |
-| OS | LineageOS 23.2 |
-| Reference ROM | `23.2-20260910-microG-fuxi` |
-| Upstream branch | [`lineage-23.2`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/tree/lineage-23.2) |
-| Upstream commit | [`093e3da978e7`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/commit/093e3da978e7b954d041a261d40975957c7fe6f1) |
-| Kernel release | `5.15.211-g093e3da978e7` |
-| Toolchain | Android Clang `r563880c` |
+Device: Xiaomi 13 (`fuxi`, SM8550).
+
+| Item | LOS 23.2 | LOS 24.0 |
+| --- | --- | --- |
+| Reference ROM | `23.2-20260910-microG-fuxi` | Not tested on device |
+| Upstream branch | [`lineage-23.2`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/tree/lineage-23.2) | [`lineage-24.0`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/tree/lineage-24.0) |
+| Commit | [`093e3da978e7`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/commit/093e3da978e7b954d041a261d40975957c7fe6f1) | [`4c4b5e60e7e9`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/commit/4c4b5e60e7e95e8fedb4cb44969ee2d20a66bdff) |
+| Kernel release | `5.15.211-g093e3da978e7` | `5.15.223-g4c4b5e60e7e9` |
+| Android Clang | `r563880c` | `r584948` |
+| Source lock | [23.2](source-lock.env) | [24.0](targets/lineage-24.0/source-lock.env) |
 
 Check the device in an Android terminal or `adb shell`:
 
@@ -35,22 +36,26 @@ For a device running its stock LOS kernel, check the configuration from a local 
 
 ```sh
 adb exec-out 'zcat /proc/config.gz' > running.config
+# LOS 23.2
 python3 scripts/check-config.py . running.config running.config
+# LOS 24.0
+LOS_TARGET=24.0 python3 scripts/check-config.py . running.config running.config
 ```
 
 `stock: config gate passed` indicates a match with the baseline. Do not flash if compatibility cannot be established.
 
-## LineageOS 24.0 (in progress)
-
-The independent 24.0 target pins [`4c4b5e60e7e9`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/commit/4c4b5e60e7e95e8fedb4cb44969ee2d20a66bdff) (Linux 5.15.223) and the candidate Android Clang `r584948`. Select **Fuxi LOS 24.0 reference build** in Actions. This branch collects the stock reference. Only reference reports are uploaded until the new baseline is reviewed; do not flash a 23.2 Image on 24.0 based on its KMI alone. [24.0 source lock](targets/lineage-24.0/source-lock.env) · [Provenance](targets/lineage-24.0/provenance.txt).
-
 ## Build
 
 1. Fork this repository (include non-default branches if you need the expansion build) and enable Actions.
-2. Select **Fuxi kernel build → Run workflow → main**.
-3. Download `fuxi-main-5.15.211` from Artifacts after success (retained for seven days).
+2. Select the workflow for your LOS version, then **Run workflow → main**.
+3. Download the matching artifact after success (retained for seven days).
 
-[Version lock](source-lock.env) · [Workflow](.github/workflows/build.yml) · [Build script](scripts/build.sh)
+| LOS | Workflow | Artifact |
+| --- | --- | --- |
+| 23.2 | [Fuxi kernel build](.github/workflows/build.yml) | `fuxi-main-5.15.211` |
+| 24.0 | [Fuxi LOS 24.0 build](.github/workflows/build-los24.yml) | `fuxi-main-5.15.223` |
+
+[Build script](scripts/build.sh)
 
 The workflow fetches pinned LOS source and Google's Android Clang, merges `gki_defconfig`, `kalama_GKI.config`, `fuxi_GKI.config` and release metadata, then builds `Image` and modules with a low-memory strategy. The kernel is staged only after configuration and ABI checks pass.
 
@@ -62,9 +67,9 @@ The workflow fetches pinned LOS source and Google's Android Clang, merges `gki_d
 | --- | --- |
 | Source | Inspect `source-commit.txt`, `kernel-release.txt` and `toolchain.txt`; stock `applied.patch` is empty |
 | Configuration | `config.diff` is empty; the [config check](scripts/check-config.py) compares against the pinned baseline, excluding only the Pahole version number |
-| ABI | The [ABI check](scripts/check-abi.py) compares CRCs, providers, export types and namespaces of all 17,412 existing exports; inspect `abi-summary.json` |
+| ABI | The [ABI check](scripts/check-abi.py) compares CRCs, providers, export types and namespaces of all existing exports (17,412 on 23.2; 17,478 on 24.0); inspect `abi-summary.json` |
 | Integrity | Run `sha256sum -c SHA256SUMS` after extraction |
 
-[Baseline provenance](reference/provenance.txt) · [Historical stock build](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47538818771)
+[23.2 provenance](reference/provenance.txt) · [23.2 reference build](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47538818771) · [24.0 provenance](targets/lineage-24.0/provenance.txt) · [24.0 reference build](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47757370586)
 
-Build logs and check reports are available for review; rebuilding independently is recommended. SHA256 verifies file integrity only. Static ABI checks do not establish runtime compatibility or guarantee bit-for-bit identical builds. The reorganized workflow has not yet been fully rebuilt.
+Build logs and check reports are available for review; rebuilding independently is recommended. SHA256 verifies file integrity only. Static ABI checks do not establish runtime compatibility or guarantee bit-for-bit identical builds. LOS 24.0 has passed independent stock and expansion reference builds; device validation is pending.

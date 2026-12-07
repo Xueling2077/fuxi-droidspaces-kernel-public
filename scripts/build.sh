@@ -12,9 +12,7 @@ case "${LOS_TARGET:-23.2}" in
     ;;
   24.0)
     TARGET_DIR="$ROOT/targets/lineage-24.0"
-    profile="${KERNEL_PROFILE:-$(cat "$ROOT/build-profile")}"
-    # The stock comparison can also run on the expansion branch.
-    [[ "$profile" == stock || "$(cat "$ROOT/build-profile")" == expansion ]]
+    profile=$(cat "$ROOT/build-profile")
     ;;
   *) echo "Unknown LOS target: $LOS_TARGET" >&2; exit 1 ;;
 esac
@@ -113,14 +111,6 @@ make "${args[@]}" -j"${JOBS:-$(nproc)}" Image modules
 stop_monitors
 trap - EXIT
 cp "$OUT/Module.symvers" "$OUT/modules.order" "$OUT/System.map" "$ART/"
-if [[ "${LOS_TARGET:-23.2}" == 24.0 ]]; then
-  # Bootstrap new references, never reuse old LOS CRCs or publish a deployable image.
-  python3 "$ROOT/scripts/check-los24.py" candidate "$ART"
-  sha256sum "$OUT/arch/arm64/boot/Image" | awk '{print $1}' > "$ART/candidate-image-sha256.txt"
-  printf '%s\n' 'LOS 24.0 REFERENCE CANDIDATE ONLY — NOT FOR FLASHING' > "$ART/STATUS.txt"
-  printf 'Reference build finished: '; date -Is
-  exit 0
-fi
 python3 "$ROOT/scripts/check-abi.py" "$ROOT" "$ART/Module.symvers" "$SRC" "$ART"
 # No Image is staged or uploaded on ABI gate failure.
 file "$OUT/arch/arm64/boot/Image" "$OUT/vmlinux"

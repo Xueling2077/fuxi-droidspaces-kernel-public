@@ -1,4 +1,4 @@
-name: Fuxi LOS 24.0 reference build
+name: Fuxi LOS 24.0 build
 on:
   workflow_dispatch:
 permissions:
@@ -9,10 +9,6 @@ concurrency:
 jobs:
   build:
     if: github.ref_name == 'main' || github.ref_name == 'expansion'
-    strategy:
-      fail-fast: false
-      matrix:
-        profile: ${{ fromJSON(github.ref_name == 'expansion' && '["stock","expansion"]' || '["stock"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
@@ -53,45 +49,37 @@ jobs:
           df -h
           ldconfig -p | grep 'libjemalloc.so.2'
           test -f /sys/fs/cgroup/cgroup.controllers
-      - name: Build LOS 24.0 reference candidate
+      - name: Build and validate selected kernel profile
         # Limit only the build scope. Runner.Listener/Worker are outside it.
         run: |
           set -euxo pipefail
           sudo systemd-run --scope \
             --unit="fuxi-build-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
             -p MemoryHigh=11G -p MemoryMax=12G -p CPUWeight=50 \
-            -- sudo -u "$(id -un)" -- env "PATH=$PATH" JOBS=2 LOS_TARGET=24.0 KERNEL_PROFILE=${{ matrix.profile }} \
+            -- sudo -u "$(id -un)" -- env "PATH=$PATH" JOBS=2 LOS_TARGET=24.0 \
             nice -n 10 ionice -c 2 -n 7 bash scripts/build.sh
-      - name: Upload reference candidate reports (no Image)
-        if: always()
+      - name: Compile ARM64 NTSync selftest after kernel ABI validation
+        if: github.ref_name == 'expansion'
+        # The cross libc changes Kconfig CC_CAN_LINK* and UAPI_HEADER_TEST.
+        # Install it only after kernel configuration/build/ABI gate.
+        run: |
+          set -euxo pipefail
+          sudo apt-get install -y --no-install-recommends libc6-dev-arm64-cross
+          bash scripts/build-selftest.sh
+      - name: Upload kernel outputs and diagnostics
+        if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: los24-${{ matrix.profile }}-reference
+          name: fuxi-${{ github.ref_name }}-5.15.223
           path: artifacts/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
           compression-level: 1
-  compare:
-    if: github.ref_name == 'expansion'
-    needs: build
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: los24-*-reference
-          path: reports
-      - name: Compare matching stock and expansion candidates
-        run: |
-          mkdir -p comparison
-          python3 scripts/check-los24.py compare reports/los24-stock-reference reports/los24-expansion-reference comparison
-      - name: Upload config and ABI comparison
-        if: always()
+      - name: Save failure diagnostics
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: los24-comparison
-          path: comparison/
+          name: fuxi-${{ github.ref_name }}-5.15.223-diagnostics
+          path: artifacts/
           if-no-files-found: warn
           retention-days: 7

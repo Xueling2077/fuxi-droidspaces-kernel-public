@@ -1,10 +1,23 @@
-LOS 24.0 candidate (not a validated baseline):
+LOS 24.0 independently rebuilt stock and expansion reference (static validation only):
   Kernel: https://github.com/LineageOS/android_kernel_xiaomi_sm8550/commit/4c4b5e60e7e95e8fedb4cb44969ee2d20a66bdff
   fuxi device: https://github.com/LineageOS/android_device_xiaomi_fuxi/commit/c9b2c8f78d072ffc97749a9d35881df74a33e511
   sm8550-common: https://github.com/LineageOS/android_device_xiaomi_sm8550-common/commit/5608beeafde370f00242f0accc1271e6553b6343
   BoardConfig retains gki_defconfig, vendor/kalama_GKI.config and vendor/fuxi_GKI.config.
-  Compiler candidate: Soong default clang-r584948, AOSP android-17.0.0_r1 prebuilts commit 29182889399818f97baa65ea238c80e8117981eb.
+  Compiler: Soong default clang-r584948, AOSP android-17.0.0_r1 prebuilts commit 29182889399818f97baa65ea238c80e8117981eb.
   https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+/29182889399818f97baa65ea238c80e8117981eb/clang-r584948/
   No matching ROM runtime config or vendor modules have been checked.
-  Existing four expansion patches passed git apply --check on the relevant source files at the pinned commit.
-  First full builds collect configs and Module.symvers only; review and pin independent 24.0 references before publishing a deployable Image.
+  Existing four expansion patches applied and compiled successfully without modification.
+  Successful reference run: https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47757370586
+  Build repository commit: 3409a6a655fbf6f24682edc3af4c484d79dffed5
+  Artifact ZIP SHA256:
+    stock: 90b15687c050570eef80c24e8e6ff4574ecc402c9c0cd51b6e60a29682a546e9
+    expansion: 93b81ed1853e2810b212983bacb365f2f88626f8661c08c7b89a5f1026fc3a2f
+    comparison: 6f76db4f76db3f2a9a1f4fe6b62e7e30bb09d553fd31fa06718025169f481d03
+  The three ZIP digests, independently parsed configs, all symbol rows and reference tables were verified.
+  283 exact config differences and 147 settings newly enabled; the full delta matches LOS 23.2.
+  17478 stock exports, 18261 expansion exports; 783 new exports, zero stock CRC/metadata changes or losses.
+  module_layout CRC 0x0222dd63 in both builds. The baseline is independent of LOS 23.2.
+  Candidate Image SHA256 (not uploaded in the reference run):
+    stock: b17593fcd115e270ddc62aa8c80af86a86ab78fb8ae7fff039a9144cdc55f9d1
+    expansion: 9705cbed33c42513fe63db9fee60b6918570b15f2c96a809d8f3bac09aed113b
+  Device boot and official ROM/vendor-module compatibility remain unverified.
