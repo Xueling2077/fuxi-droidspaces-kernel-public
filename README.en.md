@@ -31,7 +31,7 @@ This branch extends the stock LineageOS kernel using configuration fragments and
 
 Open Actions in your fork and select **Fuxi kernel build → Run workflow → expansion**.
 
-The [build script](scripts/build.sh) runs the following pipeline:
+The [workflow](.github/workflows/build.yml) invokes the [build script](scripts/build.sh) and runs the following pipeline:
 
 ```text
 Fetch pinned LOS source and Clang

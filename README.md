@@ -31,7 +31,7 @@
 
 在自己的 Fork 中打开 Actions，选择 **Fuxi kernel build → Run workflow → expansion**。
 
-[构建脚本](scripts/build.sh) 自动执行：
+[工作流](.github/workflows/build.yml) 调用 [构建脚本](scripts/build.sh)，自动执行：
 
 ```text
 拉取锁定的 LOS 源码与 Clang
