@@ -76,4 +76,4 @@ Artifacts are retained for seven days. If a build fails, review the `*-diagnosti
 
 [23.2 provenance](reference/provenance.txt) · [23.2 successful build](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47654573218) · [24.0 provenance](targets/lineage-24.0/provenance.txt) · [24.0 reference build](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47757370586)
 
-The 23.2 cumulative expansion has been confirmed to boot on a Xiaomi 13. The 24.0 reference builds passed all static config and ABI checks but have not been tested on device.
+Both the 23.2 and 24.0 cumulative expansions have been confirmed to boot on a Xiaomi 13. The device report for the [24.0 successful build](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47795399515) on `24.0-20261110-microG-fuxi` confirms KernelSU root access, the `/dev/ntsync` device node and BBR availability; other extensions have not yet been individually tested.

@@ -76,4 +76,4 @@ Fork 时包含 `expansion` 分支，选择对应工作流，再选择 **Run work
 
 [23.2 基线来源](reference/provenance.txt) · [23.2 成功构建](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47654573218) · [24.0 基线来源](targets/lineage-24.0/provenance.txt) · [24.0 基线构建](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47757370586)
 
-23.2 累计扩展版已在小米 13 上确认启动，24.0 基线构建已通过静态配置及 ABI 检查，尚未进行真机验证。
+23.2 与 24.0 累计扩展版均已在小米 13 上确认启动。[24.0 成功构建](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47795399515) 对应的真机反馈来自 `24.0-20261110-microG-fuxi`，确认 KernelSU Root、`/dev/ntsync` 设备节点及 BBR 可识别；其余扩展功能尚待逐项验证。
