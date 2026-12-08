@@ -15,7 +15,7 @@
 
 | 项目 | LOS 23.2 | LOS 24.0 |
 | --- | --- | --- |
-| 参考 ROM | `23.2-20260910-microG-fuxi` | 尚未真机验证 |
+| 参考 ROM | `23.2-20260910-microG-fuxi` | `24.0-20261110-microG-fuxi` |
 | 上游分支 | [`lineage-23.2`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/tree/lineage-23.2) | [`lineage-24.0`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/tree/lineage-24.0) |
 | 上游提交 | [`093e3da978e7`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/commit/093e3da978e7b954d041a261d40975957c7fe6f1) | [`4c4b5e60e7e9`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/commit/4c4b5e60e7e95e8fedb4cb44969ee2d20a66bdff) |
 | 内核标识 | `5.15.211-g093e3da978e7` | `5.15.223-g4c4b5e60e7e9` |
@@ -72,4 +72,4 @@ LOS_TARGET=24.0 python3 scripts/check-config.py . running.config running.config
 
 [23.2 基线来源](reference/provenance.txt) · [23.2 基线构建](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47538818771) · [24.0 基线来源](targets/lineage-24.0/provenance.txt) · [24.0 基线构建](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47757370586)
 
-构建日志与检查报告均可审阅，建议自行构建验证。SHA256 仅验证文件完整性；静态 ABI 检查不等于真机兼容性证明，也不保证逐字节一致的构建结果。LOS 24.0 原版及扩展版参考构建已通过，尚待真机验证。
+构建日志与检查报告均可审阅，建议自行构建验证。SHA256 仅验证文件完整性；静态 ABI 检查不等于真机兼容性证明，也不保证逐字节一致的构建结果。LOS 24.0 原版及扩展版均通过构建；[扩展版](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47795399515) 已收到上述 ROM 的真机启动反馈，Root、NTSync 设备节点与 BBR 均可识别。原版尚未单独进行真机验证。

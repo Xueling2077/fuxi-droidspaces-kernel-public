@@ -20,4 +20,16 @@ LOS 24.0 independently rebuilt stock and expansion reference (static validation 
   Candidate Image SHA256 (not uploaded in the reference run):
     stock: b17593fcd115e270ddc62aa8c80af86a86ab78fb8ae7fff039a9144cdc55f9d1
     expansion: 9705cbed33c42513fe63db9fee60b6918570b15f2c96a809d8f3bac09aed113b
-  Device boot and official ROM/vendor-module compatibility remain unverified.
+  The reference run itself tested neither device boot nor official ROM/vendor-module compatibility.
+
+Expansion device report (2026-12-08; user-provided terminal output):
+  Related successful deployment build: https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47795399515
+  Build repository commit: 67bef98eaa2bfdf950326f21f5b6ec45d1eb691d
+  ROM: 24.0-20261110-microG-fuxi
+  Running kernel: 5.15.223-g4c4b5e60e7e9
+  Root: uid=0(root), SELinux context u:r:ksu:s0
+  NTSync: /dev/ntsync character device present
+  Available TCP congestion controls: reno bbr cubic
+  Boot and these observations are confirmed by the device report; flashed Image hash,
+  full runtime config, all vendor modules and complete extension functionality were not verified.
+  Stock deployment build passed CI but was not separately tested on-device.

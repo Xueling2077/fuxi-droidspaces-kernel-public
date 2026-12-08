@@ -15,7 +15,7 @@ Device: Xiaomi 13 (`fuxi`, SM8550).
 
 | Item | LOS 23.2 | LOS 24.0 |
 | --- | --- | --- |
-| Reference ROM | `23.2-20260910-microG-fuxi` | Not tested on device |
+| Reference ROM | `23.2-20260910-microG-fuxi` | `24.0-20261110-microG-fuxi` |
 | Upstream branch | [`lineage-23.2`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/tree/lineage-23.2) | [`lineage-24.0`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/tree/lineage-24.0) |
 | Commit | [`093e3da978e7`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/commit/093e3da978e7b954d041a261d40975957c7fe6f1) | [`4c4b5e60e7e9`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550/commit/4c4b5e60e7e95e8fedb4cb44969ee2d20a66bdff) |
 | Kernel release | `5.15.211-g093e3da978e7` | `5.15.223-g4c4b5e60e7e9` |
@@ -72,4 +72,4 @@ The workflow fetches pinned LOS source and Google's Android Clang, merges `gki_d
 
 [23.2 provenance](reference/provenance.txt) · [23.2 reference build](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47538818771) · [24.0 provenance](targets/lineage-24.0/provenance.txt) · [24.0 reference build](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47757370586)
 
-Build logs and check reports are available for review; rebuilding independently is recommended. SHA256 verifies file integrity only. Static ABI checks do not establish runtime compatibility or guarantee bit-for-bit identical builds. LOS 24.0 has passed independent stock and expansion reference builds; device validation is pending.
+Build logs and check reports are available for review; rebuilding independently is recommended. SHA256 verifies file integrity only. Static ABI checks do not establish runtime compatibility or guarantee bit-for-bit identical builds. Both LOS 24.0 profiles passed their builds. The [expansion build](https://github.com/Xueling2077/fuxi-droidspaces-kernel-public/actions/runs/47795399515) has a successful boot report on the ROM listed above, with root access, the NTSync device node and BBR confirmed present. Stock has not been independently tested on device.
